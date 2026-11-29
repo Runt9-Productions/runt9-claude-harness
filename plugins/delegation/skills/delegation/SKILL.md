@@ -115,6 +115,10 @@ belong in an agent definition.
   notice.** The lead passes the result on to the teammate that needs it.
 - **An idle notification is not a result.** Check the deliverable directly, on disk or with one command, instead of
   asking the teammate whether it finished.
+- **A teammate's message that starts a turn carries no owner input.** A question or discussion left open for the owner
+  in an earlier turn stays open until the owner reads it and replies, so the lead does not take the teammate's message
+  as the point to carry on as if it were settled. Work built on an answer the owner never gave frames their reply
+  around it.
 - **Relay conclusions and the evidence needed to act on them**, not the teammate's raw findings. Raw findings move the
   noise the teammate absorbed back into the lead.
 - **Carry a number's method with it.** A number without what it measured, and how, cannot be weighed.
