@@ -1,0 +1,13 @@
+# A version can be another reviewer. This file is optional beside an `apply` program, and without one it must set a
+# prompt that differs from the bench's.
+
+# What to ask in place of the bench's `prompt`, with the same {base}, {head}, {replay} and {output}.
+prompt = "/simplify {base}..{head}"
+
+# Where this reviewer writes its report, in place of the bench's `report`.
+# report = "**/review.md"
+
+# This reviewer changes the code instead of listing findings. Its replay then shows the setup in neither `git status`
+# nor `git diff`, and what is graded is its reply and the diff it made. Without this, a review that changes the tree is
+# void.
+edits = true

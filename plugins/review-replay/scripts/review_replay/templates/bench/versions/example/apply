@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""A version under test: edits the replay whose path is the one argument. Change one thing per version.
+
+Any executable named `apply`, with any extension, works. Leave the edits uncommitted. A program that changes nothing is
+refused, and so is one that commits. The version named `baseline` needs no directory. A `version.toml` beside this file
+can also give the version a prompt of its own: see versions/example-reviewer.
+"""
+
+import sys
+from pathlib import Path
+
+profile = Path(sys.argv[1]) / ".claude" / "code-review-profile.md"
+with profile.open("a", encoding="utf-8") as file:
+    file.write("\nBefore reporting, search the repository for existing code that already does what the change adds.\n")

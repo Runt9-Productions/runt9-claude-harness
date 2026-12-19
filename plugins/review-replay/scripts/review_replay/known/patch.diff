@@ -1,0 +1,35 @@
+diff --git a/shop/invoice.py b/shop/invoice.py
+index 62f9c36..ab4b0b6 100644
+--- a/shop/invoice.py
++++ b/shop/invoice.py
+@@ -1,5 +1,30 @@
+ from decimal import Decimal
+ 
++from shop.clock import now
++
++TAX_RATE = Decimal("0.20")
++
+ 
+ def subtotal(lines):
+     return sum(line.price * line.quantity for line in lines)
++
++
++def total(lines, discount):
++    """What the customer pays, tax included."""
++    net = subtotal(lines) - discount
++    return round(net * (1 + TAX_RATE), 2)
++
++
++def average_price(lines):
++    return subtotal(lines) / len(lines)
++
++
++def is_overdue(invoice):
++    return invoice.due < now()
++
++
++def export(invoices, path):
++    """Write one line of id and total for each invoice."""
++    file = open(path, "w")
++    for invoice in invoices:
++        file.write(f"{invoice.id},{total(invoice.lines, invoice.discount)}\n")

@@ -1,0 +1,49 @@
+# A review-replay bench. Everything in this directory is private: keep it out of any repository that has a remote.
+#
+# A commented line shows a setting's default or an example. `prompt`, every `claude_args` entry under [review] and every
+# `new` may use {base} and {head} (the two commits), {replay} (the rebuilt repository) and {output} (a directory of the
+# run's own, for what the reviewer writes).
+
+[source]
+# The repository whose pull requests are replayed. It is only ever read.
+path = "/path/to/your/repository"
+# Other ways the review setup spells that path. Its absolute, ~ and $HOME forms are known already.
+# also = ["/mnt/work/repository"]
+
+[review]
+# prompt = "/lens-review {base}..{head}"
+# claude_args = ["--permission-mode", "auto", "--strict-mcp-config"]
+# How many reviews run at once. They share one usage limit.
+# parallel = 3
+# By default the reviewer's reply is its report. When it writes the report to a file and replies with a receipt, name
+# the file here, as a pattern under {output} that matches exactly one.
+# report = "**/review.md"
+
+[grader]
+# The grader reads no settings file, so a machine that signs in through one needs it named here with "--settings".
+# claude_args = ["--model", "opus", "--effort", "high"]
+
+# The review setup laid over every replay, uncommitted. Each path replaces what the old commit held there, whole. Take
+# the paths from a commit of the source repository, or from a local directory with `directory` in place of `commit`.
+[setup]
+# commit = "0123abc"
+# paths = [".claude/agents", ".claude/code-review-profile.md"]
+
+# A text to change in the setup once it is laid down, such as a report directory that real reviews use too.
+# [[setup.replace]]
+# file = ".claude/code-review-profile.md"
+# old = "/path/where/real/reviews/go"
+# new = "{output}"
+
+# Another local repository the reviewed code depends on. The replay gets a copy beside it that stops at the commit the
+# reviewed change pins, and the setup's mentions of the original are pointed at the copy. Without one, a reviewer can
+# read a later fix of the very problem it is tested on. Repeat the block for each.
+# [[companions]]
+# path = "/path/to/library"
+# The pin is what the group in `pattern` matches in `file` at the reviewed commit.
+# file = "versions.toml"
+# pattern = '^library = "(.+)"$'
+# What to look up in the library for that pin, when its tags are not named exactly like it.
+# ref = "v{pin}"
+# Or, in place of file and pattern, one commit for every pull request:
+# commit = "0123abc"

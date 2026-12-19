@@ -1,0 +1,42 @@
+base = "1111111"
+head = "2222222"
+
+[[points]]
+id = "P1"
+kind = "requirement"
+needs = "unwritten"
+where = "shop/invoice.py:14"
+wanted = "A discount larger than the subtotal must give a total of zero. As written the invoice goes negative."
+
+[[points]]
+id = "P2"
+kind = "bug"
+needs = "diff"
+where = "shop/invoice.py:28"
+wanted = "Open the file in a with block. It is never closed, so the last lines can be lost."
+
+[[points]]
+id = "P3"
+kind = "bug"
+needs = "repository"
+where = "shop/invoice.py:22"
+wanted = "is_overdue must check invoice.paid_at too: an invoice that has been paid is never overdue, however old it is."
+
+[[points]]
+id = "P4"
+kind = "naming"
+needs = "diff"
+where = "shop/invoice.py:26"
+wanted = "Call it export_csv, since the format is fixed."
+
+[[points]]
+id = "P5"
+kind = "duplication"
+needs = "repository"
+where = "shop/invoice.py:18"
+wanted = "Delete average_price and use mean_price from shop/stats.py, which does the same."
+
+[[declined]]
+id = "D1"
+where = "shop/invoice.py:5"
+raised = "Asked for the tax rate to come from a setting. Turned down: the shop sells in one country."

@@ -1,0 +1,8 @@
+{
+  "name": "review-replay",
+  "version": "0.1.0",
+  "description": "Replays past pull requests through an AI code reviewer and scores its reports against what the human reviewers said",
+  "author": {
+    "name": "Runt9 Productions"
+  }
+}

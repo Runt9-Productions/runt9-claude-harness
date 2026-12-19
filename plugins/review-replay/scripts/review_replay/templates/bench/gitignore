@@ -1,0 +1,3 @@
+# Whole repositories, rebuilt by every review.
+replay/
+.lock

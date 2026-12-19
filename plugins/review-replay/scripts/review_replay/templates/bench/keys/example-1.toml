@@ -1,0 +1,33 @@
+# What the human reviewer wanted on one pull request. The file's name, without .toml, is the pull request's name in
+# every command. Everything below is made up.
+
+# The merge base with the target branch, and the commit the human reviewed (not the one that was merged).
+base = "1111111"
+head = "2222222"
+
+[[points]]
+id = "P1"
+# bug, requirement, design, duplication, unneeded code, convention, naming, style, tests or other
+kind = "duplication"
+# What a reviewer had to see to raise it: "diff", "repository" (other code in it) or "unwritten" (known to people only)
+needs = "repository"
+where = "shop/invoice.py:40"
+# The change the human wanted and why, in your words. The grader matches findings to this text.
+wanted = """
+Use the mean_price helper in shop/stats.py instead of computing the average again here.
+"""
+
+[[points]]
+id = "P2"
+kind = "naming"
+needs = "diff"
+# Raised, then accepted as it was. Soft points are counted apart from the firm ones.
+soft = true
+where = "shop/invoice.py:52"
+wanted = "Call it export_csv, since the format is fixed."
+
+# A point raised before and turned down, so that raising it again is not counted as a find.
+[[declined]]
+id = "D1"
+where = "shop/invoice.py:5"
+raised = "Asked for the tax rate to be a setting. Turned down: the shop sells in one country."

@@ -74,6 +74,11 @@
       "name": "watcher",
       "source": "./plugins/watcher",
       "description": "Has a model read what each session does against short prose checks, nudging the agent when its work goes off track and flagging to the owner on the board what they should know"
+    },
+    {
+      "name": "review-replay",
+      "source": "./plugins/review-replay",
+      "description": "Replays past pull requests through an AI code reviewer and scores its reports against what the human reviewers said"
     }
   ]
 }
