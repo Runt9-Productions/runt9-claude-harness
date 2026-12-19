@@ -54,8 +54,14 @@ print(json.dumps(result))
 """
 
 
-def finding(match: str, *points: str) -> dict[str, object]:
-    return {"finding": "Private finding text", "class": match, "points": list(points), "why": "Private reason"}
+def finding(match: str, *points: str, risk: int | None = None) -> dict[str, object]:
+    return {
+        "finding": "Private finding text",
+        "class": match,
+        "points": list(points),
+        "risk": risk,
+        "why": "Private reason",
+    }
 
 
 def response(message_id: str, context: int, *calls: tuple[str, dict[str, str]]) -> list[dict[str, object]]:
@@ -428,9 +434,9 @@ def test_report_scores_each_run_against_its_key(world: World) -> None:
             finding("hit", "P1", "S1"),
             finding("partial", "P1", "P2"),
             finding("declined", "D1"),
-            finding("real"),
-            finding("noise"),
-            finding("noise"),
+            finding("real", risk=2),
+            finding("noise", risk=0),
+            finding("noise", risk=0),
         ],
         transcript=[
             *response(
@@ -457,12 +463,61 @@ def test_report_scores_each_run_against_its_key(world: World) -> None:
     needs = row(report, "Firm hits by what the point needed", "101")
     assert (needs["diff"], needs["unwritten"]) == ("1/2", "0/1")
     assert "- 101 baseline round 1: missed P3, partial P2" in report
+    assert "risk" not in report
     calls = report.split("## Calls to judge")[1]
     assert [line.strip() for line in calls.splitlines() if line.startswith("  - ")] == [
         f"- reads outside the replay: Read `{world.root}/secret.md`",
         "- could reach the network: Bash `gh pr view 101`",
         "- reads the bench: Bash `cat ../../../keys`",
     ]
+
+
+FOUND_BY_RISK = "Findings the key does not name, by the risk the grader gave them"
+
+
+def give_risk(world: World, risks: dict[str, int]) -> None:
+    path = world.bench / "keys" / "101.toml"
+    text = path.read_text()
+    for point, risk in risks.items():
+        text = text.replace(f'id = "{point}"', f'id = "{point}"\nrisk = {risk}\nrisk_to = ["users"]')
+    path.write_text(text)
+
+
+def test_report_weighs_each_firm_point_by_its_risk(world: World) -> None:
+    give_risk(world, {"P1": 3, "P2": 0, "P3": 2, "S1": 3})
+    world.behave(findings=[finding("hit", "P1", "P2", "S1"), finding("real", risk=3), *[finding("noise", risk=0)] * 2])
+    assert world.command("run", "--prs", "101").returncode == 0
+
+    report = world.command("report").stdout
+
+    assert row(report, "Firm hits by risk", "101") == {
+        "PR": "101",
+        "Version": "baseline",
+        "Round": "1",
+        "risk-weighted": "3/5",
+        "at risk 3": "1/1",
+        "at risk 2": "0/1",
+    }
+    found = row(report, FOUND_BY_RISK, "101")
+    assert [found[f"at risk {level}"] for level in (3, 2, 1, 0)] == ["1", "0", "0", "2"]
+
+
+def test_grade_saved_before_risk_ratings_keeps_its_score_and_reads_as_unrated(world: World) -> None:
+    give_risk(world, {"P1": 3})
+    world.behave(findings=[finding("hit", "P1"), finding("noise", risk=0)])
+    assert world.command("run", "--prs", "101", "--rounds", "2").returncode == 0
+    saved_path = world.run_root() / "match.json"
+    saved = json.loads(saved_path.read_text())
+    for value in saved["findings"]:
+        del value["risk"]
+    saved_path.write_text(json.dumps(saved))
+
+    report = world.command("report").stdout
+
+    assert row(report, "Scores", "total")["Firm hit"] == "2/6"
+    assert row(report, FOUND_BY_RISK, "101")["at risk 0"] == "unrated"
+    total = row(report, FOUND_BY_RISK, "total")
+    assert (total["at risk 0"], total["Unrated runs"]) == ("1", "1")
 
 
 def test_point_excluded_from_a_run_leaves_only_that_runs_score(world: World) -> None:
@@ -538,6 +593,10 @@ def test_report_given_as_a_file_is_the_one_graded(world: World) -> None:
             'kind = "bug"', 'kind = "bugs"', "keys/101.toml, [[points]] number 1 (P1): `kind` is 'bugs'", id="kind"
         ),
         pytest.param("soft = true", "sotf = true", "number 4 (S1): unknown field `sotf`", id="misspelled-field"),
+        pytest.param("soft = true", "risk = 4", "number 4 (S1): `risk` is 4, and must be 0, 1, 2 or 3", id="risk"),
+        pytest.param(
+            "soft = true", 'risk = 1\nrisk_to = ["readers"]', "number 4 (S1): `risk_to` holds 'readers'", id="risk-to"
+        ),
         pytest.param('id = "D1"', 'id = "P1"', "keys/101.toml: more than one point has the id P1", id="repeated-id"),
         pytest.param('base = "', 'base = "main', "keys/101.toml: `base` is 'main", id="not-a-commit"),
     ],
@@ -565,18 +624,32 @@ def test_key_edited_after_grading_is_graded_again_without_a_review(world: World)
     assert (len(world.calls("reviews")), len(world.calls("grades"))) == (1, 2)
 
 
-def test_check_fails_on_a_grader_that_is_wrong(world: World) -> None:
+@pytest.mark.parametrize(
+    ("wrong", "complaint"),
+    [
+        pytest.param(
+            finding("hit", "P4"), "hit: gave ['P1', 'P2', 'P4'], and the right answer is ['P1', 'P2']", id="hit"
+        ),
+        pytest.param(
+            finding("noise", risk=3),
+            "noise: gave findings at risk [0, 3], and the right answer is findings at risk [0]",
+            id="risk",
+        ),
+    ],
+)
+def test_check_fails_on_a_grader_that_is_wrong(world: World, wrong: dict[str, object], complaint: str) -> None:
     answer = json.loads((KNOWN / "answer.json").read_text())
     right = [finding(match, *answer[match]) for match in ("hit", "partial", "declined")]
-    right += [finding("real"), finding("noise")]
+    for match in ("real", "noise"):
+        right += [finding(match, risk=risk) for risk in answer[match]]
     world.behave(findings=right)
     assert world.command("check").returncode == 0
 
-    world.behave(findings=[*right, finding("hit", "P4")])
+    world.behave(findings=[*right, wrong])
     result = world.command("check")
 
     assert result.returncode == 1
-    assert "hit: gave ['P1', 'P2', 'P4'], and the right answer is ['P1', 'P2']" in result.stdout
+    assert complaint in result.stdout
 
 
 def test_init_creates_a_bench_only_where_no_remote_can_take_it(world: World) -> None:

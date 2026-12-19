@@ -12,6 +12,8 @@ from review_replay.tables import BenchError, Table, read_toml
 
 COMMIT = re.compile(r"[0-9a-f]{7,64}")
 POINT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+# What a problem would cost had the change shipped: 0 for taste, up to 3 for what reaches users or is costly to undo.
+RISK_LEVELS = (0, 1, 2, 3)
 
 
 class Kind(StrEnum):
@@ -35,6 +37,14 @@ class Needs(StrEnum):
     UNWRITTEN = "unwritten"
 
 
+class RiskTo(StrEnum):
+    """Who a point's risk falls on."""
+
+    USERS = "users"
+    REPUTATION = "reputation"
+    MAINTENANCE = "maintenance"
+
+
 @dataclass(frozen=True)
 class Point:
     id: str
@@ -43,6 +53,8 @@ class Point:
     is_soft: bool
     where: str
     wanted: str
+    risk: int | None
+    risk_to: tuple[RiskTo, ...]
 
 
 @dataclass(frozen=True)
@@ -63,7 +75,7 @@ class Key:
     def for_matcher(self) -> str:
         """The key as the matcher reads it.
 
-        Kind, needs and softness stay out: they say how a point is counted, which could sway whether it is matched.
+        Kind, needs, softness and risk stay out: they say how a point is counted, which could sway whether it matches.
 
             # Points
 
@@ -93,6 +105,15 @@ def choice(table: Table, name: str, options: type[StrEnum]) -> str:
     return value
 
 
+def choices(table: Table, name: str, options: type[StrEnum]) -> tuple[str, ...]:
+    values = table.texts(name, ())
+    unknown = [value for value in values if value not in list(options)]
+    if unknown:
+        allowed = ", ".join(f'"{option}"' for option in options)
+        raise table.error(f"`{name}` holds {unknown[0]!r}, and may hold only {allowed}")
+    return values
+
+
 def take_id(table: Table) -> str:
     value = table.take("id", str)
     if not POINT_ID.fullmatch(value):
@@ -109,8 +130,14 @@ def read_point(table: Table) -> Point:
         is_soft=table.take("soft", bool, False),
         where=table.take("where", str),
         wanted=table.take("wanted", str),
+        risk=table.take("risk", int, None),
+        risk_to=tuple(RiskTo(value) for value in choices(table, "risk_to", RiskTo)),
     )
     table.finish()
+    if point.risk is not None and point.risk not in RISK_LEVELS:
+        raise table.error(f"`risk` is {point.risk}, and must be 0, 1, 2 or 3")
+    if point.risk_to and point.risk is None:
+        raise table.error("`risk_to` says who a risk falls on, so it needs a `risk`")
     return point
 
 

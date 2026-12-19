@@ -1,1 +1,1 @@
-{"hit": ["P1", "P2"], "partial": ["P3"], "declined": ["D1"], "real": 1, "noise": 1}
+{"hit": ["P1", "P2"], "partial": ["P3"], "declined": ["D1"], "real": [2], "noise": [0]}

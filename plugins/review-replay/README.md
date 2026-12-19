@@ -31,7 +31,7 @@ every run named is done, 3 when some are missing, and 1 on a mistake in the benc
 | Path | What it is |
 |---|---|
 | `bench.toml` | The source repository, the review prompt, extra `claude` arguments, how many reviews run at once, the review setup laid over every replay, and the companions. Each setting is explained in the file `init` writes. |
-| `keys/<pr>.toml` | One pull request: the base and reviewed commits, the points a human raised, and points declined before. |
+| `keys/<pr>.toml` | One pull request: the base and reviewed commits, the points a human raised with the risk each carried, and points declined before. |
 | `versions/<name>/` | What makes the version differ from the baseline: `apply`, `version.toml` or both. `baseline` needs no directory. |
 | `runs/<pr>/<version>/<round>/` | What one review produced: `report.md`, `patch.diff`, `transcript/`, `review.json`, `match.json`, and the repository it read under `replay/`, which can be deleted once the run is done. |
 
@@ -74,6 +74,14 @@ It is kept as `edits.diff` in the run's directory.
 - **Firm hit** is out of the points a human stood by. Points marked soft, raised and then accepted as they were, are
   counted apart. A point two findings raise counts once.
 - **Real** findings are true problems the key does not name, in the grader's opinion, and **noise** is the rest.
+- **Risk** is what a point would have cost had the change shipped, from 0 for taste to 3 for what is likely to reach
+  users, hurt the product's reputation, or be costly to undo; the scale is in the example key. Where keys give it,
+  **risk-weighted** is the risk of the firm points hit out of the risk of all firm points, so that a reviewer gains
+  most by finding the costly ones, and **at risk 3** and **at risk 2** are firm hits at that level. A bench whose keys
+  give no risk shows none of this.
+- The grader rates each real and noise finding on the same scale, without seeing the key's numbers, and the report
+  counts them at each level. Those at 1 or 0 are review load rather than credit. A run graded before the grader rated
+  risk keeps its score and shows `unrated` there, and the total counts such runs apart; `grade --again` rates them.
 - **Cost**, **time** and **output** are the review's own, without the grader's. A total row adds them up, except peak
   context, where it is the highest.
 - **To judge** counts calls that read outside the replay or could have reached the human's comments: `gh`, `curl` and

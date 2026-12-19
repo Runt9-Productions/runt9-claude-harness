@@ -44,6 +44,9 @@ Copy `keys/example-1.toml` for each pull request. Get the human's comments from 
   it and then accepted the code as it was.
 - `needs` is what a reviewer must have seen: `diff`, `repository` for other code, or `unwritten` for what only people
   know. No reviewer can be expected to raise an `unwritten` point, and the report counts them apart.
+- Give each point a `risk` from the scale in `keys/example-1.toml`: what it would have cost had the change shipped as it
+  was, judged from the change and not from how strongly the human put it. Name who it falls on in `risk_to`. A key
+  without risk still runs, and its pull request then counts in no risk-weighted total.
 - List points turned down before under `[[declined]]`.
 - Have the user read each key before anything is run. The scores mean nothing beyond it.
 
@@ -85,5 +88,8 @@ Copy `keys/example-1.toml` for each pull request. Get the human's comments from 
 - Go through "Calls to judge". Where a reviewer saw the answer to a point, add its id to that run's `excluded.txt`.
 - Spot-check the matches behind any difference you are about to report. `real` is the grader's opinion until someone
   has looked.
+- Where the keys give risk, lead with the risk-weighted hits and the hits at risk 3: a version that finds more of the
+  cheap points and fewer of the costly ones is worse. Findings the grader rated 0 or 1 are load on the author, not
+  credit.
 - Weigh hits against noise, cost and time, and give the user those together. When versions tie, the simpler one wins.
 - A surprising result is first a fault in the bench: read that run's report, matches and transcript before believing it.

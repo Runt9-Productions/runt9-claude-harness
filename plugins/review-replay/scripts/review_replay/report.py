@@ -7,13 +7,14 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from review_replay.bench import Bench, Run, existing_runs
-from review_replay.grading import Grade, Match, load_grade, write_json
-from review_replay.keys import Key, Kind, Needs, Point
+from review_replay.grading import RATED, Grade, Match, load_grade, write_json
+from review_replay.keys import RISK_LEVELS, Key, Kind, Needs, Point
 from review_replay.runs import State, progress
 from review_replay.tables import BenchError
 from review_replay.transcripts import Call, spent, suspect_calls
 
 ABSENT = "-"
+WEIGHTED = "risk-weighted"
 
 
 @dataclass
@@ -23,9 +24,9 @@ class Tally:
     raised: Counter[str] = field(default_factory=Counter)
     possible: Counter[str] = field(default_factory=Counter)
 
-    def add(self, heading: str, is_raised: bool) -> None:
-        self.raised[heading] += is_raised
-        self.possible[heading] += 1
+    def add(self, heading: str, is_raised: bool, weight: int = 1) -> None:
+        self.raised[heading] += is_raised * weight
+        self.possible[heading] += weight
 
     def show(self, heading: str) -> str:
         return f"{self.raised[heading]}/{self.possible[heading]}" if self.possible[heading] else ABSENT
@@ -40,6 +41,10 @@ class Score:
     declined: int = 0
     real: int = 0
     noise: int = 0
+    found: Counter[int] = field(default_factory=Counter)
+    # Runs whose grade rated its findings for risk, and runs graded before the grader did. `found` holds the first only.
+    rated: int = 0
+    unrated: int = 0
     excluded: int = 0
     cost: float = 0.0
     seconds: float = 0.0
@@ -71,6 +76,10 @@ class Results:
         return sorted([*self.scored, *self.missing], key=lambda run: (run.version, run.pr, run.round))
 
 
+def at_risk(level: int) -> str:
+    return f"at risk {level}"
+
+
 def excluded_points(run: Run, key: Key) -> set[str]:
     """The ids in the run's excluded.txt, which a person writes: one to a line, with anything after # as the reason."""
     path = run.root / "excluded.txt"
@@ -97,6 +106,9 @@ def score_run(bench: Bench, run: Run, key: Key, grade: Grade) -> Scored:
         declined=grade.count(Match.DECLINED),
         real=grade.count(Match.REAL),
         noise=grade.count(Match.NOISE),
+        found=Counter(finding.risk for finding in grade.findings if finding.match in RATED),
+        rated=int(grade.is_rated),
+        unrated=int(not grade.is_rated),
         excluded=len(excluded),
         cost=review["cost"],
         seconds=review["seconds"],
@@ -108,6 +120,9 @@ def score_run(bench: Bench, run: Run, key: Key, grade: Grade) -> Scored:
     for point in firm:
         for heading in ("firm", point.kind, point.needs):
             score.points.add(heading, point.id in hits)
+        if point.risk is not None:
+            score.points.add(WEIGHTED, point.id in hits, weight=point.risk)
+            score.points.add(at_risk(point.risk), point.id in hits)
     for point in counted:
         if point.is_soft:
             score.points.add("soft", point.id in hits)
@@ -120,7 +135,19 @@ def total(scores: list[Score]) -> Score:
     for score in scores:
         result.points.raised.update(score.points.raised)
         result.points.possible.update(score.points.possible)
-        for name in ("partial", "declined", "real", "noise", "excluded", "cost", "seconds", "output_tokens"):
+        result.found.update(score.found)
+        for name in (
+            "partial",
+            "declined",
+            "real",
+            "noise",
+            "rated",
+            "unrated",
+            "excluded",
+            "cost",
+            "seconds",
+            "output_tokens",
+        ):
             setattr(result, name, getattr(result, name) + getattr(score, name))
         result.turns = combine(result.turns, score.turns, sum)
         result.suspects = combine(result.suspects, score.suspects, sum)
@@ -236,9 +263,15 @@ SCORE_HEADER = [
 
 def tables(results: Results, labels: dict[str, str]) -> str:
     """What both reports hold: counts, versions as the user named them, and labels for the pull requests."""
-    possible = total([scored.score for scored in results.scored.values()]).points.possible
+    everything = total([scored.score for scored in results.scored.values()])
+    possible = everything.points.possible
     sections = ["## Scores", result_table(results, labels, SCORE_HEADER, score_cells)]
-    for title, names in (("## Firm hits by kind", Kind), ("## Firm hits by what the point needed", Needs)):
+    by_risk = (WEIGHTED, at_risk(3), at_risk(2))
+    for title, names in (
+        ("## Firm hits by kind", Kind),
+        ("## Firm hits by what the point needed", Needs),
+        ("## Firm hits by risk", by_risk),
+    ):
         headings = [str(name) for name in names if possible[name]]
         if headings:
 
@@ -246,6 +279,22 @@ def tables(results: Results, labels: dict[str, str]) -> str:
                 return [score.points.show(heading) for heading in headings]
 
             sections += [title, result_table(results, labels, headings, cells)]
+    # Left out where no key gives risk, since the findings' risk says little without the points' risk beside it.
+    if possible[WEIGHTED]:
+        levels = sorted(RISK_LEVELS, reverse=True)
+        header = [at_risk(level) for level in levels]
+        if everything.unrated:
+            header.append("Unrated runs")
+
+        def found(score: Score) -> list[str]:
+            """A run graded before the grader rated risk reads `unrated`, and a total counts the rated runs alone."""
+            counts = [str(score.found[level]) if score.rated else "unrated" for level in levels]
+            if everything.unrated:
+                counts.append(str(score.unrated))
+            return counts
+
+        title = "## Findings the key does not name, by the risk the grader gave them"
+        sections += [title, result_table(results, labels, header, found)]
     return "\n\n".join(sections)
 
 

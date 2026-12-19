@@ -11,6 +11,15 @@ id = "P1"
 kind = "duplication"
 # What a reviewer had to see to raise it: "diff", "repository" (other code in it) or "unwritten" (known to people only)
 needs = "repository"
+# Optional: what the problem would have cost had the change shipped as it was. The report weighs hits by it.
+#   3  likely to reach users or hurt the product's reputation, or structure later work must build on that is costly
+#      to undo
+#   2  an edge case users rarely meet, or something later agents are likely to copy or be misled by
+#   1  slows a reader down, can be fixed in place at any time, and does not spread
+#   0  taste
+risk = 2
+# Who it falls on: "users", "reputation" or "maintenance" (the people and agents who maintain the code later).
+risk_to = ["maintenance"]
 where = "shop/invoice.py:40"
 # The change the human wanted and why, in your words. The grader matches findings to this text.
 wanted = """
@@ -23,6 +32,7 @@ kind = "naming"
 needs = "diff"
 # Raised, then accepted as it was. Soft points are counted apart from the firm ones.
 soft = true
+risk = 0
 where = "shop/invoice.py:52"
 wanted = "Call it export_csv, since the format is fixed."
 

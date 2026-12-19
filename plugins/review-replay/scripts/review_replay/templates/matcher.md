@@ -23,4 +23,16 @@ In `points`, name the ids that a `hit`, `partial` or `declined` finding matches,
 finding may match several points. When it deserves one class for one point and another class for a second, list it twice.
 A review that makes no findings gets an empty list.
 
+Once every finding has its class, rate in `risk` each `real` and `noise` finding by what the problem it names would have
+cost had the change shipped as it is: to users, to the product's reputation, or to the people and agents who maintain the
+code later. The rating never changes a class.
+
+- `3`: likely to reach users or hurt the product's reputation, or structure that later work must build on and that is
+  costly to undo.
+- `2`: an edge case users rarely meet, or something later agents are likely to copy or be misled by.
+- `1`: it slows a reader down, can be fixed in place at any time, and does not spread.
+- `0`: taste, or a problem that is not there.
+
+Give `null` for a `hit`, `partial` or `declined` finding.
+
 In `finding`, summarise the finding in one line. In `why`, give the reason for its class in one line.
