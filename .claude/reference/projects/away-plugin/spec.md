@@ -27,7 +27,7 @@ the README does not state, each with its reason.
 
 | File | What it holds |
 |---|---|
-| `plugins/away/.claude-plugin/plugin.json` | name `away`, version `0.1.0`, author, `types`, `dependencies: ["board", "handoff"]` |
+| `plugins/away/.claude-plugin/plugin.json` | name `away`, version, author, `types`, the `sandbox_while_away` option in `userConfig`, `dependencies: ["board", "handoff"]` |
 | `plugins/away/hooks/hooks.json` | the one module |
 | `plugins/away/types/index.d.ts` | the `away` state keys and `AttentionMode` |
 | `plugins/away/hooks/register.tsx` | every hook; atoms declared in the file that reads them |

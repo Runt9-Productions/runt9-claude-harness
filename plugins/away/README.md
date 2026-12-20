@@ -2,8 +2,8 @@
 
 Tells Claude how present you are, as one of three modes, and has it work accordingly: `present` (at the computer and
 reading everything), `distracted` (on another monitor, glancing now and then) or `away` (not at the computer). While
-away it keeps the session working through ended turns, permission prompts and a filling context window, and turns the
-Bash sandbox on with auto-allow off. There are no settings.
+away it keeps the session working through ended turns, permission prompts and a filling context window. The one
+setting, `sandbox_while_away`, has it turn the Bash sandbox on as well, and is off by default.
 
 ## Installing
 
@@ -12,8 +12,9 @@ Bash sandbox on with auto-allow off. There are no settings.
 /plugin install away@runt9
 ```
 
-Installing it installs `board` and `handoff` from the same marketplace, since it does not load without them. Install
-the `guardrails-sandbox` settings fragment as well, as [The sandbox](#the-sandbox) says.
+Installing it installs `board` and `handoff` from the same marketplace, since it does not load without them. To have
+the sandbox on while away, turn on `sandbox_while_away` in `/config` and install the `guardrails-sandbox` settings
+fragment, as [The sandbox](#the-sandbox) says.
 
 ## Switching
 
@@ -37,7 +38,7 @@ restart or a resume of a session left that way restores its mode, with a "Restor
 | An auto mode denial | nothing | posted as a board decision | posted as a board decision |
 | Context past handoff's ceiling | handoff's button | handoff's button | handed off and compacted unattended |
 | Switching to present | nothing | nothing | a return report, if away since the last one |
-| The Bash sandbox | as your settings set it | as your settings set it | on, with auto-allow off, where it can run |
+| The Bash sandbox | as your settings set it | as your settings set it | as your settings set it; with `sandbox_while_away` on, on with auto-allow off, where it can run |
 
 The first three rows are what Claude is told; the rest are what the plugin does. In every mode, Claude is told to put
 a question to the board rather than to AskUserQuestion.
@@ -78,6 +79,24 @@ forgets that a report is owed.
 
 ## The sandbox
 
+`sandbox_while_away`, set in `/config`, says whether going away turns the Bash sandbox on. It is off by default, since
+some builds and tools do not run in the sandbox.
+
+**Off**, away writes no settings file, does not check whether the sandbox can run, and shows no toast about it. The
+rest of the mode table holds: a permission prompt is still refused and posted, so your allow rules, and in auto mode
+the classifier, still decide which commands run. What is missing is a limit on a command once it runs: it can write
+wherever you can, `~/.claude` included, and reach any host. Your own `sandbox` settings apply unchanged. Where they
+turn the sandbox on and leave `autoAllowBashIfSandboxed` unset or `true`, sandboxed Bash runs without a prompt, so
+away has none to refuse.
+
+**On**, away turns the sandbox on as the rest of this section describes.
+
+A change to the setting reaches a session already away at its next turn or model request: turned on, the sandbox goes
+on; turned off, the session gives up the sandbox it held. Whatever the setting says, leaving away, or `/mode present`
+typed while present, puts back a sandbox that away turned on.
+
+### Holding it on
+
 Switching to away writes `sandbox.enabled: true` and `sandbox.autoAllowBashIfSandboxed: false` into the session
 root's `.claude/settings.local.json`, keeping every other key, and Claude Code applies them to the running session.
 With auto-allow off, a sandboxed command still needs an allow rule, so any Bash call no allow rule covers prompts,
@@ -101,8 +120,8 @@ A session that ends while away leaves the sandbox on, and the next session start
 in a toast. `/mode present` typed while already present puts back the values recorded for the session's root,
 whoever holds it.
 
-An away session does not check its hold or the file again until it restarts. Two things therefore leave it
-unsandboxed for the rest of its time away:
+An away session does not check its hold or the file again until it restarts or the setting changes. Two things
+therefore leave it unsandboxed for the rest of its time away:
 
 - a `/mode present` typed while present in another session in the same checkout, as above;
 - an Edit or Write to the session root's local settings file, which the sandbox does not cover (see

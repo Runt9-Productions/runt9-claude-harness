@@ -111,6 +111,10 @@ let continuationTimer: Timer | undefined
 // The main turn last asked to end for a handoff, so a turn of many requests is asked once.
 let endAskedTurnId: string | undefined
 
+// The sandbox_while_away option from the manifest's userConfig. A change to it reloads the module, and the first bind
+// after that takes the hold of a session still away, or gives it up.
+let isSandboxedWhileAway = false
+
 const storeKey = (sessionId: string) => `${SESSION_PREFIX}${sessionId}`
 
 const isMode = (value: unknown): value is AttentionMode => MODES.includes(value as AttentionMode)
@@ -161,8 +165,14 @@ async function bind($: EngineInterface) {
   // The conversation, not its old id, is what holds the sandbox on now. A restart re-applies it, as the owner may
   // have turned it off since. The new id joins the holders before the old one leaves, so a root the old id held
   // alone is never put back in between.
-  if (current === 'away') await holdSandbox($, sessionId)
+  if (current === 'away') await applySandboxOption($, sessionId)
   if (previousId !== undefined) await releaseSandbox($, previousId)
+}
+
+/** Takes or renews an away session's hold on the sandbox, or gives up one taken while the option was on. */
+async function applySandboxOption($: EngineInterface, sessionId: string) {
+  if (isSandboxedWhileAway) await holdSandbox($, sessionId)
+  else await releaseSandbox($, sessionId)
 }
 
 // State still holds the stored mode after a hot reload; any other difference is a session left that way, perhaps long ago.
@@ -193,7 +203,7 @@ async function switchMode($: EngineInterface, previous: AttentionMode, next: Att
   await save($, next)
   const sessionId = await $.session.id()
   if (previous === 'away') await releaseSandbox($, sessionId)
-  if (next === 'away') await holdSandbox($, sessionId)
+  if (next === 'away') await applySandboxOption($, sessionId)
   showStatus($, next)
   await sendRules($, next)
   if (next === 'away') await update($, isReportOwed, () => true)
@@ -372,7 +382,9 @@ async function handOff($: EngineInterface) {
   }
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  isSandboxedWhileAway = options.sandbox_while_away === true
+
   on('session.start', async ($, e, next) => {
     // Immediate, or a /mode present typed while away would wait for the end of a turn the away rules keep going.
     await $.command.register({ name: 'mode', description: 'How present you are: present, distracted or away', immediate: true })
