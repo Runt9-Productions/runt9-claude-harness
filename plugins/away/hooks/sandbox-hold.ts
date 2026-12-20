@@ -162,8 +162,9 @@ export async function releaseSandbox($: EngineInterface, sessionId: string) {
 
 /**
  * Moves an away session's hold to the root it works in now. A /cd or a worktree move raises no event of its own, and
- * without this the new root's commands would run unsandboxed while away. A session whose hold never took holds no
- * root and is left alone, or a broken file would be toasted at every request.
+ * without this the new root's commands would run unsandboxed while away. A session that holds no root is left alone:
+ * with sandbox_while_away off it must gain no hold, and where its hold never took, a broken file would be toasted at
+ * every request.
  */
 export async function followRoot($: EngineInterface) {
   const sessionId = await $.session.id()

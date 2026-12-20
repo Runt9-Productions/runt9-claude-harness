@@ -26,6 +26,8 @@ type World = {
   decisions: PostedDecision[]
   /** Set, the board refuses every post with this reason. */
   board: { failure?: string }
+  /** Each command $.process.run was asked for, oldest first, whether it could start or not. */
+  processes: string[][]
   /** Where each /handoff run came from. */
   handoffs: PromptOrigin[]
   /** The file system $.fs reads and writes, by absolute path. */
@@ -80,6 +82,7 @@ function buildWorld(on: On, seed: Record<string, unknown> = {}): World {
     usage: { percent: 10 },
     decisions: [],
     board: {},
+    processes: [],
     handoffs: [],
     files: new Map(),
     writes: [],
@@ -98,6 +101,7 @@ function buildWorld(on: On, seed: Record<string, unknown> = {}): World {
   on('process.run', ($, e) => {
     const { argv } = e as { argv: string[] }
     const [command, , path] = argv
+    world.processes.push(argv)
     const exited = (exitCode: number, stdout = '', stderr = '') => ({ value: { exitCode, stdout, stderr } }) as never
     const isUserNamespaced = command === 'bwrap' && argv.includes('--unshare-user')
     if (isUserNamespaced && world.isUserNamespaceDenied) return exited(1, '', `${USER_NAMESPACE_DENIED}\n`)
@@ -732,10 +736,32 @@ const OWN_SANDBOX = { enabled: false, autoAllowBashIfSandboxed: true }
 
 const OWN_SETTINGS = { permissions: { allow: ['Bash(ls)'] }, sandbox: { ...OWN_SANDBOX, network: { allowedDomains: ['example.com'] } } }
 
+/** The option as a user who wants the sandbox sets it; without it a test runs on the manifest's default, off. */
+const SANDBOX_WHILE_AWAY = { options: { sandbox_while_away: true } }
+
 /** A hold no session took through away, as the store keeps it. */
 const heldBy = (holders: string[], earlier: unknown = { enabled: false }) => ({ holders, earlier, isFileCreated: false })
 
-test('away turns the sandbox on with auto-allow off, keeping every other key, and leaving it puts back both values found', async ($, on) => {
+test('with sandbox_while_away left alone, going away, working and coming back writes no settings, runs no check and says nothing of the sandbox', async ($, on) => {
+  const world = buildWorld(on)
+  await setMode($, world, 'away')
+  await step($, 0)
+  await setMode($, world, 'present')
+  expect(world.writes).toEqual([])
+  expect(world.processes).toEqual([])
+  expect(world.toasts).toEqual([])
+})
+
+test('a session restarted away with sandbox_while_away off puts back the sandbox it held from before, and stays away', async ($, on) => {
+  const world = buildWorld(on, { [SESSION_KEY]: 'away', [HELD_ROOT_KEY]: ROOT, [HOLD_KEY]: heldBy(['test-session']) })
+  writeLocalSettings(world, { sandbox: AWAY_SANDBOX })
+  await mainTurnStart($)
+  expect(localSettings(world)).toEqual({ sandbox: { enabled: false } })
+  expect(world.store.has(HOLD_KEY)).toBe(false)
+  expect(world.statuses.at(-1)).toBe('away')
+})
+
+test('away turns the sandbox on with auto-allow off, keeping every other key, and leaving it puts back both values found', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on)
   writeLocalSettings(world, OWN_SETTINGS)
   await setMode($, world, 'away')
@@ -749,7 +775,7 @@ test('away turns the sandbox on with auto-allow off, keeping every other key, an
   expect(world.store.has(HOLD_KEY)).toBe(false)
 })
 
-test('keys away added are removed again, with a sandbox object they leave empty, and a file away created is deleted, or emptied where rm cannot run', async ($, on) => {
+test('keys away added are removed again, with a sandbox object they leave empty, and a file away created is deleted, or emptied where rm cannot run', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on)
   await setMode($, world, 'away')
   expect(localSettings(world)).toEqual({ sandbox: AWAY_SANDBOX })
@@ -774,7 +800,7 @@ test('keys away added are removed again, with a sandbox object they leave empty,
   expect(localSettings(world)).toEqual({})
 })
 
-test('a local settings file that does not hold a JSON object, or whose sandbox is not one, is left untouched, and the owner is told why the sandbox is off', async ($, on) => {
+test('a local settings file that does not hold a JSON object, or whose sandbox is not one, is left untouched, and the owner is told why the sandbox is off', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on)
   world.files.set(LOCAL_SETTINGS, '{ "sandbox": ')
   await setMode($, world, 'away')
@@ -791,7 +817,7 @@ test('a local settings file that does not hold a JSON object, or whose sandbox i
   expect(world.store.has(HOLD_KEY)).toBe(false)
 })
 
-test('on Linux without bwrap or without socat, going away leaves the file alone, holds nothing, and toasts each one missing', async ($, on) => {
+test('on Linux without bwrap or without socat, going away leaves the file alone, holds nothing, and toasts each one missing', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on)
   writeLocalSettings(world, OWN_SETTINGS)
   const ownText = world.files.get(LOCAL_SETTINGS)
@@ -810,7 +836,7 @@ test('on Linux without bwrap or without socat, going away leaves the file alone,
   expect(world.files.get(LOCAL_SETTINGS)).toBe(ownText)
 })
 
-test('on Linux with both installed but no user namespace allowed, going away leaves the file alone, holds nothing, and toasts bwrap\'s error', async ($, on) => {
+test('on Linux with both installed but no user namespace allowed, going away leaves the file alone, holds nothing, and toasts bwrap\'s error', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on)
   writeLocalSettings(world, OWN_SETTINGS)
   const ownText = world.files.get(LOCAL_SETTINGS)
@@ -823,7 +849,7 @@ test('on Linux with both installed but no user namespace allowed, going away lea
   expect(world.store.has(HELD_ROOT_KEY)).toBe(false)
 })
 
-test('on macOS the sandbox turns on with neither dependency, and where the system cannot be checked or is another it stays off', async ($, on) => {
+test('on macOS the sandbox turns on with neither dependency, and where the system cannot be checked or is another it stays off', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on)
   world.system = 'Darwin'
   world.installed.clear()
@@ -847,7 +873,7 @@ const WORKTREE_ROOT = '/work/worktree'
 
 const WORKTREE_SETTINGS = `${WORKTREE_ROOT}/.claude/settings.local.json`
 
-test('going away toasts each value above the session root\'s file that undoes the sandbox or its prompts, and no other', async ($, on) => {
+test('going away toasts each value above the session root\'s file that undoes the sandbox or its prompts, and no other', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on)
   world.root = WORKTREE_ROOT
   writeLocalSettings(world, { sandbox: { enabled: false } })
@@ -862,7 +888,7 @@ test('going away toasts each value above the session root\'s file that undoes th
   ])
 })
 
-test('leaving away for distracted puts the sandbox back too, and distracted from present leaves the settings alone', async ($, on) => {
+test('leaving away for distracted puts the sandbox back too, and distracted from present leaves the settings alone', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on)
   const ownText = '{"sandbox":{"enabled":false}}'
   world.files.set(LOCAL_SETTINGS, ownText)
@@ -876,7 +902,7 @@ test('leaving away for distracted puts the sandbox back too, and distracted from
   expect(world.store.has(HOLD_KEY)).toBe(false)
 })
 
-test('sessions sharing a root keep the sandbox on until the last leaves away, which puts back the values from before the first', async ($, on) => {
+test('sessions sharing a root keep the sandbox on until the last leaves away, which puts back the values from before the first', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on, { [HOLD_KEY]: heldBy(['other-session']), 'session:other-session': 'away', 'held:other-session': ROOT })
   writeLocalSettings(world, { sandbox: AWAY_SANDBOX })
   const heldText = world.files.get(LOCAL_SETTINGS)
@@ -909,7 +935,7 @@ test('a session starting present on a held root is told, and /mode present there
   expect(await setMode($, world, 'present')).toBe('Already present.')
 })
 
-test('a settings file broken while away keeps the earlier values, for /mode present to put back once it is fixed', async ($, on) => {
+test('a settings file broken while away keeps the earlier values, for /mode present to put back once it is fixed', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on)
   writeLocalSettings(world, { sandbox: { enabled: false } })
   await setMode($, world, 'away')
@@ -924,7 +950,7 @@ test('a settings file broken while away keeps the earlier values, for /mode pres
   expect(world.store.has(HOLD_KEY)).toBe(false)
 })
 
-test('a conversation moved to a new session id while away moves its hold with no write in between, and one resumed distracted gives it up', async ($, on) => {
+test('a conversation moved to a new session id while away moves its hold with no write in between, and one resumed distracted gives it up', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on, { 'session:resumed-session': 'distracted' })
   await setMode($, world, 'away')
   world.session.id = 'moved-session'
@@ -939,7 +965,7 @@ test('a conversation moved to a new session id while away moves its hold with no
   expect(world.store.has(HOLD_KEY)).toBe(false)
 })
 
-test("a session's root moved mid-turn while away takes the hold with it at the main loop's next request, not a teammate's", async ($, on) => {
+test("a session's root moved mid-turn while away takes the hold with it at the main loop's next request, not a teammate's", SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on)
   writeLocalSettings(world, { sandbox: { enabled: false } })
   await setMode($, world, 'away')
@@ -957,7 +983,7 @@ test("a session's root moved mid-turn while away takes the hold with it at the m
   expect(world.store.has(HOLD_KEY)).toBe(false)
 })
 
-test('a session restarted away under another root gives up the hold it left in the old one', async ($, on) => {
+test('a session restarted away under another root gives up the hold it left in the old one', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on, { [SESSION_KEY]: 'away', [HELD_ROOT_KEY]: WORKTREE_ROOT, [`sandbox:${WORKTREE_ROOT}`]: heldBy(['test-session']) })
   world.files.set(WORKTREE_SETTINGS, JSON.stringify({ sandbox: AWAY_SANDBOX }))
   await mainTurnStart($)
@@ -967,7 +993,7 @@ test('a session restarted away under another root gives up the hold it left in t
   expect(world.store.get(HELD_ROOT_KEY)).toBe(ROOT)
 })
 
-test('a session restarted away turns the sandbox on again where the owner turned it off', async ($, on) => {
+test('a session restarted away turns the sandbox on again where the owner turned it off', SANDBOX_WHILE_AWAY, async ($, on) => {
   const world = buildWorld(on, { [SESSION_KEY]: 'away', [HELD_ROOT_KEY]: ROOT, [HOLD_KEY]: heldBy(['test-session']) })
   writeLocalSettings(world, { sandbox: { enabled: false } })
   await mainTurnStart($)

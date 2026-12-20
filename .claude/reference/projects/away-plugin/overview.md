@@ -24,8 +24,9 @@ away. It ends when the plugin merges with its README's mode table backed by kit 
 
 ## Goal
 
-- A mod with three attention modes whose behaviour the mode table in `plugins/away/README.md` sets, which stops
-  harness writes while away by turning the Bash sandbox on rather than by refusing them itself.
+- A mod with three attention modes whose behaviour the mode table in `plugins/away/README.md` sets. It refuses no
+  harness write itself: with `sandbox_while_away` on (off by default), the Bash sandbox stops a shell command's while
+  away.
 - Couple to `board` and `handoff` only through the contract rows in `.claude/code-review-profile.md`, adding away's
   own row: it relies on what `read_board` lists.
 

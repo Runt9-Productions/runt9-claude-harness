@@ -1,10 +1,18 @@
 {
   "name": "away",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "/mode present | distracted | away: tells Claude how present you are, and keeps it working while you are away",
   "author": {
     "name": "Runt9 Productions"
   },
   "types": "./types/index.d.ts",
+  "userConfig": {
+    "sandbox_while_away": {
+      "type": "boolean",
+      "title": "Sandbox while away",
+      "description": "Turn the Bash sandbox on, with auto-allow off, while away. Off, away leaves the sandbox as your settings set it",
+      "default": false
+    }
+  },
   "dependencies": ["board", "handoff"]
 }

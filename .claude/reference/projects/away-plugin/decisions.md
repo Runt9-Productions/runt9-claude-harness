@@ -19,7 +19,8 @@ Rulings for building the `away` plugin. Facts about the sandbox and protected pa
 - [decision] Harness writes while distracted or away are stopped by turning the Bash sandbox on, not by the mod
   refusing each write #superseded (owner, 2026-10-30; replaced by the sandbox being on only while away)
 - [decision] The sandbox is on only while away; distracted leaves it as the settings set it, and leaving away for
-  either mode releases this session's hold (owner, 2026-10-31)
+  either mode releases this session's hold #superseded (owner, 2026-10-31; replaced by the `sandbox_while_away`
+  setting, 2026-12-19)
 - [decision] The mod turns the sandbox on by writing `sandbox.enabled: true` into the session root's
   `.claude/settings.local.json` and puts back the value it found on the return to present; the rest of the sandbox
   config comes from the user's settings, since a local key overrides only that key (owner, 2026-10-31)
@@ -65,6 +66,14 @@ Rulings for building the `away` plugin. Facts about the sandbox and protected pa
   the development process note, which list `ci.yml` as a source, and handoff's contract row, its README line and a
   Mirrors row in the review profile, which named state away does not read or a copy nobody tracked (owner,
   2026-10-31)
+- [decision] Turning the sandbox on while away is a setting, `sandbox_while_away`, off by default, since a build that
+  does not run in the sandbox would otherwise rule out away mode. With it on, the sandbox is on only while away, and
+  the rulings above on how away holds it apply; distracted leaves it as the settings set it (owner, 2026-12-19)
+- [decision] With `sandbox_while_away` off, away takes no hold: it touches no settings file, does not check that the
+  sandbox can run, and shows no toast about the sandbox being off (owner, 2026-12-19)
+- [decision] A held sandbox is put back whatever the setting says: leaving away releases the session's hold, and a
+  session still holding one from before the setting was turned off or the plugin updated gives it up where away would
+  have taken or renewed it (owner, 2026-12-19)
 
 ## Open Questions
 
