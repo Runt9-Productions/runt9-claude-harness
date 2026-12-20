@@ -742,9 +742,10 @@ const SANDBOX_WHILE_AWAY = { options: { sandbox_while_away: true } }
 /** A hold no session took through away, as the store keeps it. */
 const heldBy = (holders: string[], earlier: unknown = { enabled: false }) => ({ holders, earlier, isFileCreated: false })
 
-test('with sandbox_while_away left alone, going away and back writes no settings, runs no check and says nothing of the sandbox', async ($, on) => {
+test('with sandbox_while_away left alone, going away, working and coming back writes no settings, runs no check and says nothing of the sandbox', async ($, on) => {
   const world = buildWorld(on)
   await setMode($, world, 'away')
+  await step($, 0)
   await setMode($, world, 'present')
   expect(world.writes).toEqual([])
   expect(world.processes).toEqual([])

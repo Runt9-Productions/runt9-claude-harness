@@ -87,7 +87,8 @@ rest of the mode table holds: a permission prompt is still refused and posted, s
 the classifier, still decide which commands run. What is missing is a limit on a command once it runs: it can write
 wherever you can, `~/.claude` included, and reach any host. Your own `sandbox` settings apply unchanged. Where they
 turn the sandbox on and leave `autoAllowBashIfSandboxed` unset or `true`, sandboxed Bash runs without a prompt, so
-away has none to refuse.
+away has none to refuse. Nor has it in `bypassPermissions` mode, where almost nothing prompts, so there neither away nor
+the sandbox limits a command.
 
 **On**, away turns the sandbox on as the rest of this section describes.
 
