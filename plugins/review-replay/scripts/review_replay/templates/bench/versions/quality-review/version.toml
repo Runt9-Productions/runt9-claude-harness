@@ -1,0 +1,3 @@
+prompt = "/quality-review {base}..{head}"
+# This reviewer replies with its report, whatever file the bench's `report` names.
+report = ""

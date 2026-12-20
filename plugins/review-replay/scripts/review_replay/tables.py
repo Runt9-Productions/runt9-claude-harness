@@ -21,7 +21,7 @@ class Table:
     def error(self, problem: str) -> BenchError:
         return BenchError(f"{self.where}: {problem}")
 
-    def take(self, name: str, kind: type, default: Any = REQUIRED) -> Any:
+    def take(self, name: str, kind: type, default: Any = REQUIRED, *, may_be_empty: bool = False) -> Any:
         if name not in self.values:
             if default is REQUIRED:
                 raise self.error(f"`{name}` is missing")
@@ -30,7 +30,7 @@ class Table:
         # isinstance would let true through as a whole number.
         if type(value) is not kind:
             raise self.error(f"`{name}` must be {TYPE_NAMES[kind]}, not {value!r}")
-        if kind is str and not value.strip():
+        if kind is str and not value.strip() and not may_be_empty:
             raise self.error(f"`{name}` is empty")
         return value
 

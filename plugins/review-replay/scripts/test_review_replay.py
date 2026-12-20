@@ -6,6 +6,8 @@ leaves, so nothing here calls Claude.
 
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -293,6 +295,84 @@ def test_version_can_be_another_reviewer_without_a_program(world: World) -> None
     assert prompts == [f"/lens-review {world.base}..{world.head}", f"/other {world.head}"]
     assert (world.run_root("other") / "match" / "review.md").read_text() == "changed by the reviewer\n"
     assert (world.run_root() / "match" / "review.md").read_text().startswith("A finding.")
+
+
+def test_version_can_reply_with_its_report_where_the_bench_names_a_file(world: World) -> None:
+    world.configure('report = "**/review.md"\n')
+    world.add_settings("replies", 'prompt = "/other {head}"\nreport = ""\n')
+
+    result = world.command("run", "--prs", "101", "--versions", "replies")
+
+    assert result.returncode == 0, result.stdout
+    assert (world.run_root("replies") / "match" / "review.md").read_text().startswith("A finding.")
+
+
+KOTLIN = "package shop\n\nclass Cart {\n    fun total(): Int = 0\n}\n"
+
+
+def add_quality_review(world: World, *, filled: bool, with_lens_review: bool, changed_file: str) -> None:
+    """The version as init writes it, for a change that adds one file holding a Kotlin class."""
+    created = world.root / "created"
+    assert world.command("init", str(created)).returncode == 0
+    version = world.bench / "versions" / "quality-review"
+    shutil.copytree(created / "versions" / "quality-review", version)
+    if filled:
+        profile = version / "quality-review-profile.md"
+        profile.write_text(re.sub(r"<FILL IN[^>]*>", "Synthetic", profile.read_text()))
+    if with_lens_review:
+        scripts = "skills/lens-review/scripts"
+        installed = world.root / "home/.claude/plugins/cache/any-marketplace/lens-review/1.0.0" / scripts
+        installed.mkdir(parents=True)
+        shutil.copy(SCRIPT.parents[2] / "lens-review" / scripts / "diff_index.py", installed)
+    head = world.commit(world.source, {changed_file: KOTLIN}, "Add a cart")
+    base = world.git(world.source, "rev-parse", "HEAD~1").strip()
+    (world.bench / "keys" / "101.toml").write_text(KEY.format(base=base, head=head))
+
+
+def test_quality_review_version_lists_the_changes_units_in_its_first_step(world: World) -> None:
+    add_quality_review(world, filled=True, with_lens_review=True, changed_file="src/main/Cart.kt")
+
+    result = world.command("run", "--prs", "101", "--versions", "quality-review")
+
+    assert result.returncode == 0, result.stdout
+    replay = world.replay("quality-review")
+    assert "<!--" not in (replay / ".claude" / "quality-review-profile.md").read_text()
+    skill = replay / ".claude" / "skills" / "quality-review"
+    step = (skill / "SKILL.md").read_text().split("```bash\n")[1].split("```")[0]
+    step = step.replace("commit=''", "commit=HEAD").replace("git diff HEAD;", "git diff HEAD~1..HEAD;")
+    environment = {**world.environment, "CLAUDE_SKILL_DIR": str(skill)}
+    command = ["bash", "-c", step]
+    done = subprocess.run(command, cwd=replay, env=environment, capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    directory = Path(done.stdout.splitlines()[-1])
+    assert directory.is_relative_to(replay)
+    units = [line for line in (directory / "inventory.txt").read_text().splitlines() if line.startswith("U")]
+    assert [unit.split(" | ")[1:4] for unit in units] == [["new", "type", "3"], ["new", "function", "4"]]
+
+
+@pytest.mark.parametrize(
+    ("given", "complaint"),
+    [
+        pytest.param({"filled": False}, "What this is\n  Rule documents\n  Owner's rulings", id="unfilled"),
+        pytest.param({"with_lens_review": False}, "the lens-review plugin is not installed", id="no-lens-review"),
+        pytest.param(
+            {"changed_file": "cart.swift"},
+            "match no declaration in the 1 changed files (extensions: kt kts)",
+            id="misfit",
+        ),
+    ],
+)
+def test_quality_review_version_that_cannot_judge_the_change_is_never_reviewed(
+    world: World, given: dict[str, object], complaint: str
+) -> None:
+    ready = {"filled": True, "with_lens_review": True, "changed_file": "src/main/Cart.kt"}
+    add_quality_review(world, **{**ready, **given})
+
+    result = world.command("run", "--prs", "101", "--versions", "quality-review")
+
+    assert result.returncode == 3
+    assert complaint in result.stdout
+    assert world.calls("reviews") == []
 
 
 def test_version_with_neither_a_program_nor_a_prompt_of_its_own_is_refused(world: World) -> None:

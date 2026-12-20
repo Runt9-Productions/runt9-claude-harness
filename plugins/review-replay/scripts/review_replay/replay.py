@@ -162,12 +162,12 @@ def changed(before: dict[str, str], after: dict[str, str]) -> list[str]:
     return sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
 
 
-def apply_version(program: Path, repo: Path, version: str) -> None:
+def apply_version(program: Path, repo: Path, version: str, base: str) -> None:
     before = snapshot(repo, ignored=True)
     result = subprocess.run(
         [str(program), str(repo)],
         cwd=program.parent,
-        env=base_environment(),
+        env={**base_environment(), "REVIEW_REPLAY_BASE": base},
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
@@ -254,7 +254,7 @@ def build_replay(bench: Bench, run: Run, key: Key, version: Version) -> Path:
         copy_companion(bench, companion, run, key)
     overlay_setup(bench, repo, placeholders(bench, run, key))
     if version.program is not None:
-        apply_version(version.program, repo, version.name)
+        apply_version(version.program, repo, version.name, key.base)
     # After the version, whose own files can name an original too.
     point_at_copies(bench, run, repo)
     if version.is_editing:

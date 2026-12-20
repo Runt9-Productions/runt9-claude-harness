@@ -4,7 +4,7 @@
 # What to ask in place of the bench's `prompt`, with the same {base}, {head}, {replay} and {output}.
 prompt = "/simplify {base}..{head}"
 
-# Where this reviewer writes its report, in place of the bench's `report`.
+# Where this reviewer writes its report, in place of the bench's `report`. Empty when its reply is the report.
 # report = "**/review.md"
 
 # This reviewer changes the code instead of listing findings. Its replay then shows the setup in neither `git status`

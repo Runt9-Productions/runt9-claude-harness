@@ -59,6 +59,8 @@ Copy `keys/example-1.toml` for each pull request. Get the human's comments from 
 - To compare another reviewer, give the version a `version.toml` with its own `prompt`, and `report` when it writes a
   file. No program is needed. Such a version differs in everything, so the result says which reviewer found more and not
   why.
+- `versions/quality-review/` is another reviewer, ready once its profile is filled in with the user, as "The quality
+  reviewer" in the README says.
 - For a reviewer that applies its findings, set `edits = true`. It is graded on its edits, so its real and noise counts
   are mostly about changes it made. A point it noticed and left alone is still a hit when its reply says what to change.
 - Once a run has used a version or the config, do not edit them. A new idea is a new version, and a new setup is a new

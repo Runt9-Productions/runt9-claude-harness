@@ -231,7 +231,7 @@ def load_version(bench: Bench, name: str) -> Version:
         name=name,
         program=version_program(directory),
         prompt=settings.take("prompt", str, bench.prompt),
-        report=settings.take("report", str, bench.report),
+        report=settings.take("report", str, bench.report, may_be_empty=True) or None,
         is_editing=settings.take("edits", bool, False),
     )
     settings.finish()

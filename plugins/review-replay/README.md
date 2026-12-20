@@ -39,10 +39,31 @@ every run named is done, 3 when some are missing, and 1 on a mistake in the benc
 
 A version has one or both of:
 
-- `apply`, an executable with any extension, given the path of a replay to edit. One that changes nothing is refused.
+- `apply`, an executable with any extension, given the path of a replay to edit, and the base commit in
+  `REVIEW_REPLAY_BASE`. One that changes nothing is refused.
 - `version.toml`, which can set a `prompt` and a `report` in place of the bench's, so that a version can be another
   reviewer altogether, and `edits = true` for a reviewer that changes the code instead of listing findings, such as
-  Claude Code's `/simplify`. Without an `apply`, the prompt must differ from the bench's.
+  Claude Code's `/simplify`. An empty `report` means the reviewer's reply is its report. Without an `apply`, the prompt
+  must differ from the bench's.
+
+## The quality reviewer
+
+`init` also writes `versions/quality-review/`, a second reviewer ready to be tested. It judges whether a change is good
+code for the people who will own it, rather than whether it works: it tries every written rule against the change, and
+asks of every new class and function whether it should exist. It needs the `lens-review` plugin installed, from any
+marketplace, and Python 3.12 for that plugin's script.
+
+1. For a bench that already exists, copy the directory in, from a checkout of this repository:
+   `cp -R plugins/review-replay/scripts/review_replay/templates/bench/versions/quality-review <bench>/versions/`
+2. Fill in its `quality-review-profile.md`: what the repository is, the documents that hold its rules, what its owner has
+   ruled, what each severity means, and the patterns that recognise a declaration. The patterns there are for Kotlin, and
+   the file says how to write them for another language. Leave out any rule first written because of a pull request under
+   test, since it gives the answer away.
+3. Run it with `--versions quality-review`. Before a review starts, the version fails with the reason when a part is not
+   filled in, when `lens-review` is missing, or when the patterns match no declaration in the changed files. `--dry-run`
+   does not check this.
+
+"Calls to judge" lists one harmless call in each of its runs, the line of its first step that mentions `$HOME`.
 
 ## What a replay is
 
