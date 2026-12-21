@@ -29,8 +29,13 @@ under `server/` only", "every comment"), and the Document cell can limit it to s
 anything but code: the reviewer splits each one into single rules and tries every rule.
 
 A path inside the repository is read from the replay, which holds the reviewed commit with the bench's [setup] paths
-laid over it. So name a document written since in [setup], or the reviewer gets the old one or none. A path outside the
-repository, such as `~/.claude/skills/<name>/SKILL.md`, works too, and the report may list it under "Calls to judge".
+laid over it. So name a document written since in [setup], or the reviewer gets the old one or none.
+
+A path outside the repository, such as `~/.claude/skills/<name>/SKILL.md`, goes in backticks as the first thing in its
+Document cell, starting with `~/` or `/`. The reviewer has nobody to let it read outside the repository, so before the
+review the version copies the file to `.claude/quality-review-rules/<short name>.md` in the replay, which git ignores,
+and points this row at the copy. A file that is missing fails the version before the review starts. The short name may
+hold only letters, digits, `.`, `_` and `-`.
 
 Keep the `ruling` row only if you keep the section it names.
 -->
@@ -87,9 +92,12 @@ expressions.
   three where your language has no use for it. `type` is for classes, interfaces and the like, and is compared only with
   other types.
 
-Allow for whatever may stand before the keyword (annotations, `public`, `export`, `async`), and keep local variables
-out: each would be a unit and would end the one around it. Below, `property` allows one level of indentation, or any for
-a `const`, and fields declared on a class's own line belong to that class.
+Allow for whatever may stand before the keyword (annotations, `public`, `export`, `async`), and follow the keyword with
+`\s+`, so that a longer word starting with it, such as `variable` or `classify`, is not taken for it. Keep local
+variables out: each would be a unit and would end the one around it. Below, `property` allows one level of indentation,
+or any for a `const`, and at one level it needs an annotation, a modifier or a declared type, since a local variable in
+a top-level function stands at that level too and seldom has any of them. A field with none of them is missed, and its
+lines join the unit above. Fields declared on a class's own line belong to that class.
 
 The version refuses a pull request where these match nothing in the changed files. It cannot tell when they miss only
 some, so after the first run compare `inventory.txt` with the diff. It is in the replay, under
@@ -101,7 +109,7 @@ extensions: kt kts
 tests: (?:^|/)src/\w*[tT]est\w*/|Tests?\.kt$
 type: \s*(?:@[\w.:]+(?:\([^)]*\))?\s+)*(?:[a-z]+\s+)*?(?:class|interface|object|typealias)\s+(?P<name>\w+)
 function: \s*(?:@[\w.:]+(?:\([^)]*\))?\s+)*(?:[a-z]+\s+)*?fun\s+(?:<[^>]+>\s*)?(?:[\w.<>?*, ]+\.)?(?P<name>\w+|`[^`]+`)\s*\(
-property: (?: {4}|\t|\s+(?=(?:[a-z]+\s+)*const\s))?(?:@[\w.:]+(?:\([^)]*\))?\s+)*(?:[a-z]+\s+)*?(?:val|var)\s+(?:<[^>]+>\s*)?(?:[\w.<>?*, ]+\.)?(?P<name>\w+)
+property: (?!(?: {4}|\t)(?:val|var)\s+\w+\b\s*(?:=|by\b|$))(?: {4}|\t|\s+(?=(?:[a-z]+\s+)*const\s))?(?:@[\w.:]+(?:\([^)]*\))?\s+)*(?:[a-z]+\s+)*?(?:val|var)\s+(?:<[^>]+>\s*)?(?:[\w.<>?*, ]+\.)?(?P<name>\w+)
 ```
 
 ## Sweeps

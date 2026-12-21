@@ -307,18 +307,38 @@ def test_version_can_reply_with_its_report_where_the_bench_names_a_file(world: W
     assert (world.run_root("replies") / "match" / "review.md").read_text().startswith("A finding.")
 
 
-KOTLIN = "package shop\n\nclass Cart {\n    fun total(): Int = 0\n}\n"
+# A field, a top-level function whose local variable stands where a field would, and a name starting with `object`.
+KOTLIN = """package shop
+
+class Cart {
+    val items: List<Int> = emptyList()
+    fun total(): Int = 0
+}
+
+fun checkout(cart: Cart): Int {
+    val subtotal = cart.total()
+    return objectsIn(subtotal)
+}
+"""
+GUIDE = "Synthetic rule: name every value.\n"
 
 
-def add_quality_review(world: World, *, filled: bool, with_lens_review: bool, changed_file: str) -> None:
-    """The version as init writes it, for a change that adds one file holding a Kotlin class."""
+def add_quality_review(
+    world: World, *, filled: bool, with_guide: bool, with_lens_review: bool, changed_file: str
+) -> None:
+    """The version as init writes it, its rules in a guide under the home directory, for a change adding Kotlin code."""
     created = world.root / "created"
     assert world.command("init", str(created)).returncode == 0
     version = world.bench / "versions" / "quality-review"
     shutil.copytree(created / "versions" / "quality-review", version)
     if filled:
         profile = version / "quality-review-profile.md"
-        profile.write_text(re.sub(r"<FILL IN[^>]*>", "Synthetic", profile.read_text()))
+        text = re.sub(r"<FILL IN: a short name>", "`style`", profile.read_text())
+        text = re.sub(r"<FILL IN: its path[^>]*>", "`~/style/guide.md`, all of it", text)
+        profile.write_text(re.sub(r"<FILL IN[^>]*>", "Synthetic", text))
+    if with_guide:
+        (world.root / "home" / "style").mkdir()
+        (world.root / "home" / "style" / "guide.md").write_text(GUIDE)
     if with_lens_review:
         scripts = "skills/lens-review/scripts"
         installed = world.root / "home/.claude/plugins/cache/any-marketplace/lens-review/1.0.0" / scripts
@@ -330,13 +350,18 @@ def add_quality_review(world: World, *, filled: bool, with_lens_review: bool, ch
 
 
 def test_quality_review_version_lists_the_changes_units_in_its_first_step(world: World) -> None:
-    add_quality_review(world, filled=True, with_lens_review=True, changed_file="src/main/Cart.kt")
+    add_quality_review(world, filled=True, with_guide=True, with_lens_review=True, changed_file="src/main/Cart.kt")
 
     result = world.command("run", "--prs", "101", "--versions", "quality-review")
 
     assert result.returncode == 0, result.stdout
     replay = world.replay("quality-review")
-    assert "<!--" not in (replay / ".claude" / "quality-review-profile.md").read_text()
+    profile = (replay / ".claude" / "quality-review-profile.md").read_text()
+    assert "<!--" not in profile
+    assert "| `style` | `.claude/quality-review-rules/style.md`, all of it |" in profile
+    rules = ".claude/quality-review-rules"
+    assert (replay / rules / "style.md").read_text() == GUIDE
+    assert world.git(replay, "status", "--porcelain", "--untracked-files=all", "--", rules) == ""
     skill = replay / ".claude" / "skills" / "quality-review"
     step = (skill / "SKILL.md").read_text().split("```bash\n")[1].split("```")[0]
     step = step.replace("commit=''", "commit=HEAD").replace("git diff HEAD;", "git diff HEAD~1..HEAD;")
@@ -347,13 +372,23 @@ def test_quality_review_version_lists_the_changes_units_in_its_first_step(world:
     directory = Path(done.stdout.splitlines()[-1])
     assert directory.is_relative_to(replay)
     units = [line for line in (directory / "inventory.txt").read_text().splitlines() if line.startswith("U")]
-    assert [unit.split(" | ")[1:4] for unit in units] == [["new", "type", "3"], ["new", "function", "4"]]
+    assert [unit.split(" | ")[1:4] for unit in units] == [
+        ["new", "type", "3"],
+        ["new", "property", "4"],
+        ["new", "function", "5"],
+        ["new", "function", "8"],
+    ]
 
 
 @pytest.mark.parametrize(
     ("given", "complaint"),
     [
         pytest.param({"filled": False}, "What this is\n  Rule documents\n  Owner's rulings", id="unfilled"),
+        pytest.param(
+            {"with_guide": False},
+            "the rule document ~/style/guide.md, named style in the profile, is not a file",
+            id="no-guide",
+        ),
         pytest.param({"with_lens_review": False}, "the lens-review plugin is not installed", id="no-lens-review"),
         pytest.param(
             {"changed_file": "cart.swift"},
@@ -365,7 +400,7 @@ def test_quality_review_version_lists_the_changes_units_in_its_first_step(world:
 def test_quality_review_version_that_cannot_judge_the_change_is_never_reviewed(
     world: World, given: dict[str, object], complaint: str
 ) -> None:
-    ready = {"filled": True, "with_lens_review": True, "changed_file": "src/main/Cart.kt"}
+    ready = {"filled": True, "with_guide": True, "with_lens_review": True, "changed_file": "src/main/Cart.kt"}
     add_quality_review(world, **{**ready, **given})
 
     result = world.command("run", "--prs", "101", "--versions", "quality-review")

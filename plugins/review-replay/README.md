@@ -58,10 +58,11 @@ marketplace, and Python 3.12 for that plugin's script.
 2. Fill in its `quality-review-profile.md`: what the repository is, the documents that hold its rules, what its owner has
    ruled, what each severity means, and the patterns that recognise a declaration. The patterns there are for Kotlin, and
    the file says how to write them for another language. Leave out any rule first written because of a pull request under
-   test, since it gives the answer away.
+   test, since it gives the answer away. A rule document outside the repository is copied into each replay before its
+   review, because the reviewer runs headless with nobody to let it read outside.
 3. Run it with `--versions quality-review`. Before a review starts, the version fails with the reason when a part is not
-   filled in, when `lens-review` is missing, or when the patterns match no declaration in the changed files. `--dry-run`
-   does not check this.
+   filled in, when a rule document outside the repository is missing, when `lens-review` is missing, or when the
+   patterns match no declaration in the changed files. `--dry-run` does not check this.
 
 "Calls to judge" lists one harmless call in each of its runs, the line of its first step that mentions `$HOME`.
 
