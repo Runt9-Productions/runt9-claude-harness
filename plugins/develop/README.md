@@ -15,9 +15,9 @@ from a development profile the repository keeps.
 It depends on the `delegation` plugin, whose skill governs every teammate and whose templates are the starting point
 for the implementer, verifier and research agents. A template is not an agent: copy each one a repository uses into
 its `.claude/agents/`, fill in every placeholder (that plugin's README, "Adopting the templates", says how), and name
-the ids it is spawned as in the profile's section 5. The `lens-review` plugin runs the code review in step 7 unless
-the profile names another, so install it unless every repository brings its own. The `test-review` skill is
-optional: step 7 runs it when it is installed and the repository has a test-review profile.
+the ids it is spawned as in the profile's section 5. The code review in step 7 is Claude Code's built-in
+`/code-review` unless the profile names another reviewer, so it needs no plugin. The `test-review` skill is optional:
+step 7 runs it when it is installed and the repository has a test-review profile.
 
 ## What it ships
 

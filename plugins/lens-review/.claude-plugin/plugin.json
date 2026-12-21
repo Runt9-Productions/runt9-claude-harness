@@ -1,7 +1,7 @@
 {
   "name": "lens-review",
-  "version": "0.2.4",
-  "description": "Reviews a diff through a repository's own lenses in one reviewer agent, writes one graded report and delivers it where the repository's profile says",
+  "version": "0.2.5",
+  "description": "Reviews a diff through a repository's own lenses in one reviewer agent, writes one graded report and delivers it where the repository's profile says. For a repository that wants its own lenses; the built-in /code-review is the recommended way to look for defects",
   "author": {
     "name": "Runt9 Productions"
   }

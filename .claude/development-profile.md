@@ -107,8 +107,7 @@ a knowledge base note already answers a question, this file points there.
   once, 2026-11-08). It cannot push a change to `.github/workflows/` either (section 10). Nor
   can it command Dependabot: `@dependabot rebase` and the other commands are taken only from a user with push access,
   so the owner posts them.
-- Duration: `CI` takes about 1.5 minutes (recent runs, 2026-10-28); a local code review took 8 and 16 minutes
-  (two runs, 2026-10-31).
+- Duration: `CI` takes about 1.5 minutes (recent runs, 2026-10-28).
 
 ## 7. Verification
 
@@ -128,47 +127,44 @@ pre-push gate trusts it, so a build never writes to it.
 
 ## 9. Review
 
-- Code review tool: the `lens-review` plugin, with `.claude/code-review-profile.md` and the agent and lenses in
-  `.claude/agents/lens-review/` of the checkout the session runs in, run locally.
+- Code review tool: the built-in `/code-review`. `.claude/code-review-profile.md` and `.claude/agents/lens-review/`
+  stay because the leak gate reads them (`harness/leak-scan/review.sh`).
 - When: the test review and the code review each run once per pull request, when it is first pushed: the test review,
-  then the code review over the head that carries its fixes. A later push, after a fix round or the owner's review
-  round, gets CI only; say what changed and the owner decides whether it gets another review, since a review costs far
-  more than a CI run and a fix round rarely needs a whole review. A trivial pull request, such as one config line or a
-  one-line doc fix, gets neither review and opens ready.
+  then the code review, its second pass included, over the head that carries its fixes. A later push, after a fix
+  round or the owner's review round, gets CI only; say what changed and the owner decides whether it gets another
+  review, since a review costs far more than a CI run and a fix round rarely needs a whole review. A trivial pull
+  request, such as one config line or a one-line doc fix, gets neither review and opens ready.
 - Test review: `.claude/test-review-profile.md` exists. Run `/test-review` in the pull request's worktree before the
   code review, and commit and push the fixes wanted, so the code review reads the tests as they will merge. Skipped when
   the pull request changes no test, or its test changes are trivial enough for the owner to check at a glance.
-- Code review: invoke `/lens-review <n> auto` as a skill in the session doing the work, from any checkout on any
-  branch, so the owner sees the run: never a headless `claude -p` run and never a background one. The skill fetches
-  the pull request's head and reads its files from the run directory, so no worktree of the pull request is needed.
-  `gh` in the skill's commands needs `GH_TOKEN` (section 1). The session runs in auto mode or with prompts, never a
-  bypass mode, so the review's tool calls on pull request content are judged. A refused or blocked call is skipped
-  and the report still looks whole, so before posting, read the refused calls the report's coverage names; on one, run
-  again or say in the posted review what went unread. The report and payload land in a run directory under the
-  profile's output root. A draft is reviewed like any other pull request.
-- A pull request that changes `plugins/lens-review` is reviewed by its own copy of the plugin, in a session started
-  in its checkout with `claude --plugin-dir plugins/lens-review`. That session loads the head's project settings,
-  hooks and plugin code, which run outside the auto-mode classifier, so it is started only on a branch of this
-  repository, never a fork, and when the head adds or changes `.claude/settings*.json`, `.mcp.json` or anything under
-  `plugins/lens-review/hooks/`, the owner reads that change before the session starts.
-- Posting: the bot posts the result as one comment-type review from the payload the skill wrote. Run the second
-  command only when GitHub rejects the first, which it does for the whole review when one comment misses the diff. It
-  posts the report as the body alone, cut below GitHub's 65,536-character limit for a review body. No tooling posts
-  images; evidence is text. Before either, run what would be posted through `review-text.sh` (section 1): the payload's
-  text (`jq -r '.body, .comments[].body'`) and `review.md` in one file. The reviewer loads the user's own `CLAUDE.md`
-  and memory, so a finding can quote them; on a hit, edit both files and check again.
+- Code review: fetch `origin/main`, then invoke `/code-review high origin/main...HEAD` as a skill in the session doing
+  the work, in the pull request's worktree with its pushed head checked out. The target is a range because `gh` has no
+  token in the reviewer's own commands, so a pull request number would fail. Never run it through a headless
+  `claude -p`, so the owner sees it. The session runs in auto mode or with prompts, never a bypass mode, so the
+  review's tool calls on pull request content are judged. A draft is reviewed like any other pull request.
+- `xhigh` in place of `high`, and the second pass: both when the pull request changes `harness/githooks/`,
+  `harness/leak-scan/`, `bootstrap.py` or `bootstrap/`, or changes more than 400 lines (added plus removed) outside
+  tests, docs and `.claude/`. The text of a skill or an agent is not a doc here, since it is what a plugin ships.
+- Posting: the bot posts the findings of both passes as one comment-type review, each finding an inline comment so it
+  has a thread to answer. Never pass `--comment`: it posts before the text check, under whatever login `gh` holds.
+  Write `review-payload.json` in the working directory with `event` (`COMMENT`), `commit_id` (the full SHA of the head
+  reviewed), `body` (a one-line summary) and `comments[]`, each with `path`, `line` on the new side, `side` (`RIGHT`)
+  and `body`. GitHub rejects the whole review when one comment misses the diff, so a finding on a line outside it goes
+  in the review's `body`. No tooling posts images; evidence is text. Then, posting only when `review-text.sh`
+  (section 1) exits 0:
 
   ```
-  jq '.event = "COMMENT"' <run dir>/review-payload.json \
-    | gh api repos/Runt9-Productions/runt9-claude-harness/pulls/<n>/reviews --input -
-  gh api repos/Runt9-Productions/runt9-claude-harness/pulls/<n>/reviews -f event=COMMENT \
-    -f body="$(head -c 60000 <run dir>/review.md)"
+  jq -r '.body, .comments[].body' <working dir>/review-payload.json > <working dir>/review-text.md
+  ~/.claude/harness/current/leak-scan/review-text.sh <working dir>/review-text.md . origin/main
+  gh api repos/Runt9-Productions/runt9-claude-harness/pulls/<n>/reviews --input <working dir>/review-payload.json
   ```
 
-- Findings: the merge rule is CI green and no open Critical or High. A fixed Critical or High needs CI on the new
-  head, not another review round. A Normal is optional: fix it in the same round, decline it on its thread with a
-  one-line reason (`.claude/code-review-profile.md`, "Severity calibration"), or defer it to a `from-review` issue
-  (section 1).
+  The reviewer loads the user's own `CLAUDE.md` and memory, so a finding can quote them; on a hit, edit the payload
+  and check again.
+- Findings: the merge rule is CI green and no open Important finding. A fixed one needs CI on the new head, not another
+  review round. A Nit or Pre-existing finding is optional: fix it in the same round, decline it on its thread with a
+  one-line reason, or defer it to a `from-review` issue (section 1). A finding that matches "Rulings that are not
+  findings" in `.claude/code-review-profile.md` is declined, quoting the ruling.
 - External reviewer: none.
 - Public text: pull request bodies, reviewer guides and replies say what a change does and why in terms of the
   behaviour it targets, never where a rule came from: not the machine it was measured on, the owner's own setup or
@@ -196,7 +192,7 @@ pre-push gate trusts it, so a build never writes to it.
   says so at the end of the task, or for the whole run where the owner has granted that.
 - Pull request: `gh pr create --draft --base main --body-file <file>`, then the test review and the code review
   (section 9; a trivial pull request skips both and the draft). The lead runs `gh pr ready <n>` itself, with no owner
-  prompt, once the review has run, its Critical and High findings are fixed and pushed, every thread is answered and
+  prompt, once the review has run, no Important finding is open, the fixes are pushed, every thread is answered and
   resolved as the develop skill's step 8 says, and the reviewer guide is posted. Only the squash-merge is the owner's.
 
 ## 11. Hand-off

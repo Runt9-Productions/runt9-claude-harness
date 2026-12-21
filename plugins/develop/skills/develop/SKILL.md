@@ -202,20 +202,38 @@ that. Push, then open a draft pull request against the base with its body read f
 If the repository has `.claude/test-review-profile.md`, the `test-review` skill is installed and section 9 does not
 opt out, run `/test-review` first.
 
-Then run the code review section 9 names on the pull request, the way it says: invoked locally, or through a CI
-trigger such as a label. Where it names none, the code review is the `lens-review` skill; if that is not installed,
-stop and name the `lens-review` plugin. Invoked without a lens argument, `lens-review` runs `auto`: every lens whose
-routing row matches the change, and any other the reviewer judges it needs, with no default lenses added.
+Then run the code review on the pull request. Where section 9 names a reviewer of its own, run that one the way it
+says: invoked locally, or through a CI trigger such as a label. If it is a skill that is not installed, stop and name
+it. Otherwise the reviewer is Claude Code's built-in `/code-review`, invoked as a skill. `<target>` is the pull request
+number, or the range from its base to its head where the reviewer cannot reach the pull request:
+
+- **First review, on every pull request:** `/code-review high <target>`. Always give the level, because
+  without one the command reuses the last level typed.
+- **`xhigh` in place of `high`**, and **a second pass** after the first review: each only where the change meets a
+  condition section 9 sets for it, or the owner asks for it on this pull request. Never decide on your own judgement
+  that a change is risky.
+- **The second pass** runs at the first review's level, on the same commit, before any fix. Save the first report to a
+  file in the working directory, findings only, and name that file by its absolute path:
+
+  ```
+  /code-review <level> <target>. This was reviewed once; the findings are in <file>. Read them, then report only bugs they miss. Reporting none is a good result.
+  ```
+
+  Both reports go to step 8 as one list.
+- **If this session cannot invoke `/code-review`**, ask the owner to type it, giving the full line. Do not pick another
+  reviewer.
 
 Author notes wait until this step is done, because reviewers anchor on them. A review that runs after step 10 is
-told those notes are not established fact. The review runs in a fork and returns its report as text: save it in the
-working directory, where it is the only full copy, and post from it if the fork did not.
+told those notes are not established fact. A review may run in the background and return its report as text in the
+conversation: wait for it, save it in the working directory, where it is the only full copy, and post from it if the
+reviewer did not.
 
 ### 8. Fix
 
-Findings are claims to weigh, not orders, Normal ones most of all, and they get the same doubt the reviewers gave the
-code. Decline a finding with a one-line reason on its thread when the case it guards cannot occur in honest use or
-the added code costs more than it protects. The target is clean, defensible code, not perfection.
+Findings are claims to weigh, not orders, those of the lowest severities most of all, and they get the same doubt the
+reviewers gave the code. Section 9 says which severities block the merge. Decline a finding with a one-line reason on
+its thread when the case it guards cannot occur in honest use or the added code costs more than it protects. The
+target is clean, defensible code, not perfection.
 
 One engineer handles the unambiguous findings and CI failures. Anything that needs judgment becomes a decision, and
 is flagged when it reverses something the owner was told earlier.
