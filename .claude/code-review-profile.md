@@ -1,7 +1,7 @@
 # Code review profile
 
-Facts about this repository that `/lens-review` needs. The reviewer reads every section; each lens names the sections
-it judges against.
+Facts about this repository that its reviewers need. `/code-review` reads the sections the root `REVIEW.md` names; a
+`/lens-review` reviewer reads every section, and each lens names the sections it judges against.
 
 ## What ships, and why a defect is expensive
 
@@ -211,7 +211,7 @@ For a `/lens-review` run the owner asks for. The code review of a pull request h
   body would pass that, shorten every finding in it to one line with its location, and say that the full text is in
   the inline comments and in `review.md`.
 - **Fallback.** GitHub rejects the whole review when one comment does not land on the diff, and `review.md` is
-  then posted alone as the body, so it holds every finding in full, inline or not.
+  then posted alone as the body, after its own `review-text.sh` check, so it holds every finding in full, inline or not.
 
 ## Standing instructions
 

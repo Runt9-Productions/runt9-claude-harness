@@ -216,17 +216,20 @@ number, or the range from its base to its head where the reviewer cannot reach t
   file in the working directory, findings only, and name that file by its absolute path:
 
   ```
-  /code-review <level> <target>. This was reviewed once; the findings are in <file>. Read them, then report only bugs they miss. Reporting none is a good result.
+  /code-review <level> <target>
+
+  An earlier review of this change is in <file>. Read it first. Your goal is to find what that review missed, not to repeat its findings: report only problems it does not already raise.
   ```
 
   Both reports go to step 8 as one list.
-- **If this session cannot invoke `/code-review`**, ask the owner to type it, giving the full line. Do not pick another
+- **If this session cannot invoke `/code-review`**, ask the owner to type it, giving the full text. Do not pick another
   reviewer.
 
 Author notes wait until this step is done, because reviewers anchor on them. A review that runs after step 10 is
 told those notes are not established fact. A review may run in the background and return its report as text in the
 conversation: wait for it, save it in the working directory, where it is the only full copy, and post from it if the
-reviewer did not.
+reviewer did not. A tool call refused during a review leaves a report that still looks whole, so where one was refused,
+run the review again or say in what is posted which part went unread.
 
 ### 8. Fix
 

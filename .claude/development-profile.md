@@ -15,7 +15,7 @@ a knowledge base note already answers a question, this file points there.
 - Automation: none of this repository's own. GitHub closes an issue when a pull request whose body names it with a
   closing keyword (`Closes #<n>`) merges into `main`.
 - Issue text is public the moment it posts and no CI scan reads it. Write it to a file with the title on the first
-  line, run `review-text.sh <file> . origin/main` from the installed harness (`~/.claude/harness/current/leak-scan/`,
+  line, run `review-text.sh <file> . bot/main` from the installed harness (`~/.claude/harness/current/leak-scan/`,
   or the checkout's `harness/leak-scan/` where none is installed), and post the title and body from that file only
   when it exits 0. Cite commits by their short hash, since a full one matches the scan's hex-identifier rule.
 - Connection failure: `gh` answers 401 until `GH_TOKEN` is set, and how it is minted is machine-local. File an owner
@@ -28,8 +28,8 @@ a knowledge base note already answers a question, this file points there.
   outside `claude/`.
 - Lag: `main` accepts a pull request only when its branch is up to date, so merge `main` in before the last push. A
   merge that brings in a change to `.github/workflows/` cannot be pushed by the bot (section 10).
-- Trap: `origin/main` and `bot/main` track the same branch through two remotes and go stale separately. Fetch the
-  one you compare against.
+- Trap: `origin/main` and `bot/main` track the same branch through two remotes and go stale separately. Only the owner
+  can fetch `origin`, over SSH, so run `git fetch bot` and compare against `bot/main`.
 
 ## 3. Worktree and working directory
 
@@ -54,7 +54,7 @@ a knowledge base note already answers a question, this file points there.
   adds. The entry-point table in `.claude/reference/README.md` lists each project.
 - Notes are public: generic facts only, as `.claude/reference/README.md`, "Local conventions", sets out.
 - Validator: `python plugins/reference-kb/skills/reference-kb/scripts/validate.py --root .claude/reference`, and the
-  same with `--stale-in origin/main..HEAD`. CI runs both; the second fails a note whose `sources` the branch changed
+  same with `--stale-in bot/main..HEAD`. CI runs both; the second fails a note whose `sources` the branch changed
   unless a later commit edits the note with a current `verified` date or carries a `Reverified: <note path>` trailer.
 
 ## 5. Agents
@@ -128,7 +128,10 @@ pre-push gate trusts it, so a build never writes to it.
 ## 9. Review
 
 - Code review tool: the built-in `/code-review`. `.claude/code-review-profile.md` and `.claude/agents/lens-review/`
-  stay because the leak gate reads them (`harness/leak-scan/review.sh`).
+  stay because the leak gate reads them (`harness/leak-scan/review.sh`). The command reads the root `REVIEW.md` by
+  itself, which points it to the contracts, mirrors, companions, living docs, fragile spots and rulings in that profile.
+  It takes the copy on `origin/main` as last fetched, so a change to `REVIEW.md` counts once it is merged and the owner
+  has fetched `origin`.
 - When: the test review and the code review each run once per pull request, when it is first pushed: the test review,
   then the code review, its second pass included, over the head that carries its fixes. A later push, after a fix
   round or the owner's review round, gets CI only; say what changed and the owner decides whether it gets another
@@ -137,11 +140,14 @@ pre-push gate trusts it, so a build never writes to it.
 - Test review: `.claude/test-review-profile.md` exists. Run `/test-review` in the pull request's worktree before the
   code review, and commit and push the fixes wanted, so the code review reads the tests as they will merge. Skipped when
   the pull request changes no test, or its test changes are trivial enough for the owner to check at a glance.
-- Code review: fetch `origin/main`, then invoke `/code-review high origin/main...HEAD` as a skill in the session doing
-  the work, in the pull request's worktree with its pushed head checked out. The target is a range because `gh` has no
-  token in the reviewer's own commands, so a pull request number would fail. Never run it through a headless
-  `claude -p`, so the owner sees it. The session runs in auto mode or with prompts, never a bypass mode, so the
-  review's tool calls on pull request content are judged. A draft is reviewed like any other pull request.
+- Code review: run `git fetch bot`, then invoke `/code-review high bot/main...bot/<branch>` as a skill in the session
+  doing the work, from any checkout. The target is a range because `gh` has no token in the reviewer's own commands, so
+  a pull request number would fail. Never run it through a headless `claude -p`, so the owner sees it. The session runs
+  in auto mode or with prompts, never a bypass mode, so the review's tool calls on pull request content are judged. A
+  draft is reviewed like any other pull request.
+- A pull request not written by this repository's own sessions is reviewed from a checkout of `main`, never from its
+  own, because its `CLAUDE.md`, settings and hooks would load into the session. One from a fork has no `bot/<branch>`:
+  run `git fetch bot pull/<n>/head` and end the range at the commit `FETCH_HEAD` names.
 - `xhigh` in place of `high`, and the second pass: both when the pull request changes `harness/githooks/`,
   `harness/leak-scan/`, `bootstrap.py` or `bootstrap/`, or changes more than 400 lines (added plus removed) outside
   tests, docs and `.claude/`. The text of a skill or an agent is not a doc here, since it is what a plugin ships.
@@ -150,27 +156,27 @@ pre-push gate trusts it, so a build never writes to it.
   Write `review-payload.json` in the working directory with `event` (`COMMENT`), `commit_id` (the full SHA of the head
   reviewed), `body` (a one-line summary) and `comments[]`, each with `path`, `line` on the new side, `side` (`RIGHT`)
   and `body`. GitHub rejects the whole review when one comment misses the diff, so a finding on a line outside it goes
-  in the review's `body`. No tooling posts images; evidence is text. Then, posting only when `review-text.sh`
-  (section 1) exits 0:
+  in the review's `body`. No tooling posts images; evidence is text. Run the three commands as one chain, so
+  nothing is posted unless `review-text.sh` (section 1) exits 0:
 
   ```
-  jq -r '.body, .comments[].body' <working dir>/review-payload.json > <working dir>/review-text.md
-  ~/.claude/harness/current/leak-scan/review-text.sh <working dir>/review-text.md . origin/main
-  gh api repos/Runt9-Productions/runt9-claude-harness/pulls/<n>/reviews --input <working dir>/review-payload.json
+  jq -r '.body, .comments[].body' <working dir>/review-payload.json > <working dir>/review-text.md \
+    && ~/.claude/harness/current/leak-scan/review-text.sh <working dir>/review-text.md . bot/main \
+    && gh api repos/Runt9-Productions/runt9-claude-harness/pulls/<n>/reviews --input <working dir>/review-payload.json
   ```
 
   The reviewer loads the user's own `CLAUDE.md` and memory, so a finding can quote them; on a hit, edit the payload
   and check again.
 - Findings: the merge rule is CI green and no open Important finding. A fixed one needs CI on the new head, not another
-  review round. A Nit or Pre-existing finding is optional: fix it in the same round, decline it on its thread with a
-  one-line reason, or defer it to a `from-review` issue (section 1). A finding that matches "Rulings that are not
+  review round. Anything below Important that appears is optional: fix it in the same round, decline it on its thread
+  with a one-line reason, or defer it to a `from-review` issue (section 1). A finding that matches "Rulings that are not
   findings" in `.claude/code-review-profile.md` is declined, quoting the ruling.
 - External reviewer: none.
 - Public text: pull request bodies, reviewer guides and replies say what a change does and why in terms of the
   behaviour it targets, never where a rule came from: not the machine it was measured on, the owner's own setup or
   tools, or what was left out for them, since naming what was kept out reveals it. The scans catch identifiers and
   secrets, not such descriptions. Check a pull request body or a reviewer guide with `review-text.sh` (section 1), and
-  a reply with `scan.sh --text <file> . origin/main` from the installed harness, before posting.
+  a reply with `scan.sh --text <file> . bot/main` from the installed harness, before posting.
 
 ## 10. Commit and push
 
