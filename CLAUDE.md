@@ -38,8 +38,11 @@ nothing from an employer, a private project or a specific machine goes in, in co
   in the reference-kb validator, which must parse frontmatter as Basic Memory writes it.
 - `.github/scripts/`: the scripts CI runs, with their bats tests in `tests/`. `.github/actions/`: the composite
   actions CI uses.
-- `.claude/`: the profiles, review lenses and test references that the `lens-review` and `test-review` plugins read
-  to review this repo. Both reviews run locally, as section 9 of `.claude/development-profile.md` describes.
+- `.claude/`: the profile and test references that the `test-review` plugin reads to review this repo, and the code
+  review profile, lenses and `lens-review` agent, which the leak gate reads. The test review and the code review run
+  locally, as section 9 of `.claude/development-profile.md` describes.
+- `REVIEW.md` at the root: read by `/code-review` by itself, it points the review to sections of the code review
+  profile.
 - `.claude/reference/`: this repo's knowledge base, in the reference-kb plugin's format. Read the note covering an
   area before its code or platform behaviour; a question it does not answer is still open.
 - `package.json` at the root: the pinned tools CI and local checks run (TypeScript and oxlint, with

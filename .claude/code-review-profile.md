@@ -1,7 +1,7 @@
 # Code review profile
 
-Facts about this repository that `/lens-review` needs. The reviewer reads every section; each lens names the sections
-it judges against.
+Facts about this repository that its reviewers need. `/code-review` reads the sections the root `REVIEW.md` names; a
+`/lens-review` reviewer reads every section, and each lens names the sections it judges against.
 
 ## What ships, and why a defect is expensive
 
@@ -168,9 +168,6 @@ something the ruling did not account for.
 - The invisible-character check flagging emoji variation selectors.
 - Deliberate attacks by an agent running as the same OS user. The guards here are judged against honest changes and
   common mistakes only. (2026-10-25)
-- A pull request that changes `plugins/lens-review` reviewed with its own `.claude/`, `CLAUDE.md` and
-  `plugins/lens-review`, which follows from running its review in a session started in its checkout with
-  `--plugin-dir` (2026-10-25, reworded 2026-10-31 and 2026-11-01).
 - `bootstrap.py harness` installing a HEAD that is not on `origin/main` with a warning rather than refusing.
   (2026-10-27)
 - A change naming the `board`, `handoff` or `away` plugin before it is in this repository: all three are this
@@ -195,11 +192,14 @@ Nothing about the reading is reported: `review.sh` checks it against the results
 
 ## Delivery
 
+For a `/lens-review` run the owner asks for. The code review of a pull request here is `/code-review`, delivered as
+`.claude/development-profile.md`, section 9, says, and the callers above take their answer from the structured output.
+
 - **The report.** Write the complete report to `<review-dir>/review.md` and nowhere else. Subagent writes to files
   named `REPORT*`, `SUMMARY*`, `FINDINGS*` or `ANALYSIS*` are refused. A run that writes no report says why in its
   final message.
-- **The run never posts.** It writes the files below; the session that started it posts them afterwards
-  (`.claude/development-profile.md`, section 9).
+- **The run never posts.** It writes the files below; the session that started it posts them if the owner wants that,
+  after the `review-text.sh` check in the same section 9.
 - **PR targets** also write `<review-dir>/review-payload.json`, which is posted as written with `event: "COMMENT"`
   added:
   - `commit_id`: the 40-hex head SHA the diff was fetched at. Without it GitHub reviews the newest head.
@@ -211,7 +211,7 @@ Nothing about the reading is reported: `review.sh` checks it against the results
   body would pass that, shorten every finding in it to one line with its location, and say that the full text is in
   the inline comments and in `review.md`.
 - **Fallback.** GitHub rejects the whole review when one comment does not land on the diff, and `review.md` is
-  then posted alone as the body, so it holds every finding in full, inline or not.
+  then posted alone as the body, after its own `review-text.sh` check, so it holds every finding in full, inline or not.
 
 ## Standing instructions
 

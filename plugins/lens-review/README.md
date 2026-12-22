@@ -5,6 +5,9 @@ High (Should Fix) and Normal (Could Fix). One reviewer agent does the whole revi
 (correctness, leaks, stale docs, whatever the repository chose), reads each one it picked, and grades and delivers the
 report itself.
 
+Claude Code's built-in `/code-review` is the recommended way to look for defects. This plugin is for a repository that
+wants its changes reviewed through lenses of its own.
+
 ```
 /lens-review                      review the working tree with the lenses auto picks
 /lens-review 42                   review pull request 42 the same way

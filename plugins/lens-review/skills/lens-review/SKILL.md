@@ -1,6 +1,6 @@
 ---
 name: lens-review
-description: Reviews one change (the working tree, a commit, a range or a pull request) through the repository's lenses in a single reviewer pass, and delivers one graded report as the repo's review profile directs. Use for "/lens-review", "review my changes", "review this diff", "review PR 12", or any request to check a change for defects before it ships.
+description: Reviews one change (the working tree, a commit, a range or a pull request) through the repository's lenses in a single reviewer pass, and delivers one graded report as the repo's review profile directs. Use for "/lens-review" and for a request to review a change through the repository's own lenses, such as "review PR 12 with our lenses". A plain request to review a change or look for defects goes to the built-in /code-review.
 argument-hint: "[<sha> | <ref> | <a>..<b> | <pr number>] [auto | default | <id>,<id>...]"
 context: fork
 agent: lens-review

@@ -70,9 +70,13 @@ them. Whether this file is tracked in git is your repository's choice.
 
 ## 9. Review
 
-- The code review: the `lens-review` skill (the default) and whether its profile exists, or the repository's own.
-- How the code review is triggered: invoked locally, or a CI trigger such as a label. If the trigger skips draft pull
-  requests, section 10's draft rule must allow for it.
+- The code review: the built-in `/code-review high` (the default), or the repository's own reviewer and how it is
+  triggered: invoked locally, or a CI trigger such as a label. If the trigger skips draft pull requests, section 10's
+  draft rule must allow for it.
+- With `/code-review`: which pull requests get `xhigh` in place of `high`, and which get a second pass. Give each as
+  conditions that can be read off the diff, such as listed paths or a number of changed lines. With none stated,
+  neither happens unless the owner asks.
+- How findings reach the pull request, and which severities block the merge.
 - Whether a test-review profile exists, and whether to skip test review.
 - The external reviewer, if any, and who requests it.
 - Tooling for posting inline review comments and images.
